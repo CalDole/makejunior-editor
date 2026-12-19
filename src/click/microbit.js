@@ -62,7 +62,7 @@ export function drawMicrobit() {
   };
 }
 
-// view: { waiting(blockIds, events), running(blockId, on), ended() }
+// view: { waiting(blockIds, events), running(blockId, on, milliseconds), ended() }
 export function createPlayer(microbit, view) {
   let current = null;
 
@@ -81,7 +81,7 @@ export function createPlayer(microbit, view) {
 
   async function runBlocks(play, blocks) {
     for (const block of blocks) {
-      view.running(block.id, true);
+      view.running(block.id, true, block.type === "wait" ? block.value * 100 : 0);
       if (block.inside) {
         for (let i = 0; i < block.value && play === current; i++) await runRound(play, block.inside);
         if (play !== current) return;

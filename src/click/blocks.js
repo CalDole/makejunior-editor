@@ -17,6 +17,7 @@ export const widthOf = (block) => (block.inside ? ARM + roomIn(block) + RIGHT_AR
 
 // `name` and the chosen value are the block in the MakeJunior program format.
 // `choices` are what a child can pick on the block. `value`, or else the first one, is the default.
+// `fills` blocks fill up from left to right while they run.
 // `cap` begins a script, `end` closes it, and `wraps` stands around other blocks.
 // `label` is only for screen readers, never visible.
 export const blockTypes = {
@@ -60,8 +61,10 @@ export const blockTypes = {
   },
   wait: {
     // Shown in seconds, saved in tenths of a second like in the extension.
-    name: "wait", color: "#f0883e", icon: "⏱️", label: "Wait, in seconds",
-    choices: [10, 20, 30, 50].map((value) => ({ value, text: String(value / 10), label: String(value / 10) })),
+    name: "wait", value: 10, fills: true, color: "#f0883e", icon: "⏱️", label: "Wait, in seconds",
+    choices: [5, 10, 20, 30, 50].map((value) => ({
+      value, text: value === 5 ? "½" : String(value / 10), label: String(value / 10),
+    })),
   },
   repeat: {
     name: "repeat", value: 4, wraps: true, color: "#e57399", icon: "🔁", label: "Repeat",
@@ -131,13 +134,14 @@ function repeatShape(room) {
 // `room` is the space inside a repeat.
 export function drawBlock(block, room = roomIn(block)) {
   const { type, value } = block;
-  const { cap, end, wraps, color, choices } = blockTypes[type];
+  const { cap, end, wraps, fills, color, choices } = blockTypes[type];
   const { icon, text } = { ...blockTypes[type], ...choices?.find((c) => c.value === value) };
   const shape = cap ? CAP : end ? END : wraps ? repeatShape(room) : COMMAND;
   const middle = cap || end ? 48 : 50;
   const g = svg("g", { class: "block" });
+  g.append(svg("path", { class: "shape", d: shape, fill: color }));
+  if (fills) g.append(svg("path", { class: "filling", d: shape }));
   g.append(
-    svg("path", { class: "shape", d: shape, fill: color }),
     svg("text", { class: "icon", x: middle, y: text ? (choices ? 27 : 32) : choices ? 37 : 41 }, icon)
   );
   if (text) g.append(svg("text", { class: "value", x: middle, y: choices ? 56 : 64 }, text));

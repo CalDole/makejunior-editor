@@ -63,6 +63,7 @@ aside {
 #bin.open { background: #ffcdd2; outline: 5px solid #d32f2f; transform: scale(1.15); }
 
 .block .shape { stroke: #0005; stroke-width: 1.5; }
+.block .filling { fill: #c65a0c; clip-path: inset(0 100% 0 0); }
 .block text { text-anchor: middle; dominant-baseline: central; }
 .block .icon { font-size: 36px; }
 .block .value { font-size: 22px; font-weight: 700; fill: #1b1b1b; }

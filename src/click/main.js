@@ -91,6 +91,7 @@ const controls = [
   ...Object.entries(microbit.buttons).map(([name, button]) => [button, [`onButton:${name}`, `whileHeld:${name}`]]),
   ...moves.map((button) => [button, [button.dataset.event]]),
 ];
+const fillings = new Map(); // block id -> animation of a block that fills up
 const player = createPlayer(microbit, {
   waiting(ids, events) {
     for (const [id, element] of drawn) element.classList.toggle("waiting", ids.includes(id));
@@ -98,9 +99,20 @@ const player = createPlayer(microbit, {
       button.classList.toggle("waiting", own.some((event) => events.includes(event)));
     }
   },
-  running: (id, on) => drawn.get(id)?.classList.toggle("running", on),
+  running(id, on, time) {
+    drawn.get(id)?.classList.toggle("running", on);
+    fillings.get(id)?.cancel();
+    fillings.delete(id);
+    const filling = on && time && drawn.get(id)?.querySelector(".filling");
+    if (filling) {
+      const steps = { clipPath: ["inset(0 100% 0 0)", "inset(0 0% 0 0)"] };
+      fillings.set(id, filling.animate(steps, { duration: time, fill: "forwards" }));
+    }
+  },
   ended() {
     for (const element of drawn.values()) element.classList.remove("running");
+    for (const filling of fillings.values()) filling.cancel();
+    fillings.clear();
     $("play").textContent = "▶️";
     $("play").setAttribute("aria-label", "Play");
   },
