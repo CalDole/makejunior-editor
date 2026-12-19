@@ -9,6 +9,7 @@ const number = (value) => {
 const blocks = {
   onStart: ["jr.onStart"],
   onButton: ["jr.onButton", choice("JrButton")],
+  whileHeld: ["jr.whileHeld", choice("JrButton")],
   onShake: ["jr.onShake"],
   onTilt: ["jr.onTilt", choice("JrTilt")],
   showPicture: ["jr.showPicture", choice("JrPicture")],

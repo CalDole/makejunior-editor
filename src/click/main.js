@@ -90,15 +90,17 @@ function change(next) {
 const microbit = drawMicrobit();
 $("microbit").append(microbit.board);
 const moves = [...$("moves").children]; // shake and tilt
-// What a child can press to make an event happen: event -> element
-const controls = new Map([
-  ...Object.entries(microbit.buttons),
-  ...moves.map((button) => [button.dataset.event, button]),
-]);
+// What a child can press to make events happen: [element, events]
+const controls = [
+  ...Object.entries(microbit.buttons).map(([name, button]) => [button, [`onButton:${name}`, `whileHeld:${name}`]]),
+  ...moves.map((button) => [button, [button.dataset.event]]),
+];
 const player = createPlayer(microbit, {
   waiting(ids, events) {
     for (const [id, element] of drawn) element.classList.toggle("waiting", ids.includes(id));
-    for (const [event, button] of controls) button.classList.toggle("waiting", events.includes(event));
+    for (const [button, own] of controls) {
+      button.classList.toggle("waiting", own.some((event) => events.includes(event)));
+    }
   },
   running: (id, on) => drawn.get(id)?.classList.toggle("running", on),
   ended() {
@@ -134,16 +136,37 @@ $("play").onclick = () => {
   }
 };
 
+const LONG_PRESS = 1000;
+
 async function trigger(event) {
   if (!(await player.trigger(event))) wiggle($("play"));
 }
 for (const [name, button] of Object.entries(microbit.buttons)) {
-  button.addEventListener("click", () => trigger(name));
+  let downSince = 0;
+  const down = () => {
+    downSince = performance.now();
+    player.hold(name, true);
+  };
+  const up = () => player.hold(name, false);
+  button.addEventListener("pointerdown", (event) => event.button === 0 && down());
+  for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, up);
+  // A long press on a tablet must not open a menu.
+  button.addEventListener("contextmenu", (event) => event.preventDefault());
+  button.addEventListener("click", () => {
+    // On a micro:bit a long press does not count as "pressed". Here that only matters
+    // when the same button also has a "while held" script.
+    const long = performance.now() - downSince >= LONG_PRESS;
+    if (!(long && player.hasScriptFor(`whileHeld:${name}`))) trigger(`onButton:${name}`);
+  });
   button.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
-    if (!event.repeat) trigger(name);
+    if (event.repeat) return;
+    down();
+    trigger(`onButton:${name}`);
   });
+  button.addEventListener("keyup", up);
+  button.addEventListener("blur", up);
 }
 for (const button of moves) {
   button.onclick = () => {

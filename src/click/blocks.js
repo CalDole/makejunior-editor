@@ -25,6 +25,11 @@ export const blockTypes = {
     name: "onButton", cap: true, color: "#f2b705", icon: "👆", label: "Button",
     choices: ["A", "B"].map((value) => ({ value, text: value, label: value })),
   },
+  // Repeats the script while the button is held down.
+  hold: {
+    name: "whileHeld", cap: true, color: "#f2b705", icon: "✊", label: "While held",
+    choices: ["A", "B"].map((value) => ({ value, text: value, label: value })),
+  },
   shake: { name: "onShake", cap: true, color: "#f2b705", icon: "📳", label: "Shake" },
   tilt: {
     name: "onTilt", cap: true, color: "#f2b705", icon: "⚖️", label: "Tilt",

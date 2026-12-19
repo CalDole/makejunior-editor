@@ -38,7 +38,7 @@ export function drawMicrobit() {
     board.append(button);
     return button;
   };
-  const buttons = { "onButton:A": drawButton("A", 42), "onButton:B": drawButton("B", 218) };
+  const buttons = { A: drawButton("A", 42), B: drawButton("B", 218) };
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   return {
     board,
@@ -99,9 +99,18 @@ export function createPlayer(microbit, view) {
     }
   }
 
+  const held = new Set(); // "while held" events whose button is down
+
+  // At least one round. After letting go, the round is finished, as in the extension.
+  async function runWhileHeld(play, event, row) {
+    do {
+      await (row.blocks.length > 1 ? runScript(play, row) : pause(SHORTEST_STEP));
+    } while (play === current && held.has(event));
+  }
+
   // Runs scripts side by side. Resolves to false when the program was stopped meanwhile.
-  async function runScripts(play, rows) {
-    await Promise.all(rows.map((row) => runScript(play, row)));
+  async function runScripts(play, rows, run = (row) => runScript(play, row)) {
+    await Promise.all(rows.map(run));
     return play === current;
   }
 
@@ -144,6 +153,14 @@ export function createPlayer(microbit, view) {
       });
       return true;
     },
+    // Tells that a button went down or up.
+    hold(button, down) {
+      const event = `whileHeld:${button}`;
+      if (!down) return held.delete(event);
+      held.add(event);
+      this.trigger(event);
+    },
+    hasScriptFor: (event) => !!current?.scripts.has(event),
     // Returns false when nothing is being played.
     async trigger(event) {
       const play = current;
@@ -151,7 +168,10 @@ export function createPlayer(microbit, view) {
       if (play.busy.has(event) || !play.scripts.has(event)) return true;
       play.busy.add(event);
       showWaiting(play);
-      if (await runScripts(play, play.scripts.get(event))) {
+      const run = event.startsWith("whileHeld:")
+        ? (row) => runWhileHeld(play, event, row)
+        : (row) => runScript(play, row);
+      if (await runScripts(play, play.scripts.get(event), run)) {
         play.busy.delete(event);
         showWaiting(play);
       }

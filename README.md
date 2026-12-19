@@ -24,7 +24,7 @@ Engine B reports the compiler's message.
 
 ## Click model
 
-`http://localhost:7030/click.html`: ten picture blocks that snap together from
+`http://localhost:7030/click.html`: eleven picture blocks that snap together from
 left to right, among them a repeat that stretches around other blocks, and a drawn micro:bit that imitates them. Tapping a block
 opens its choices: picture, sound, seconds, number of rounds, button
 A or B, or tilt direction. A button sends the program

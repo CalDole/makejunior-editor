@@ -90,7 +90,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 
 .led { fill: #3a4448; }
 .led.on { fill: #ff3b30; }
-.push { cursor: pointer; }
+.push { cursor: pointer; touch-action: none; }
 .push:focus { outline: none; }
 .push:focus-visible rect { stroke: #64b5f6; stroke-width: 5; }
 .halo { fill: none; stroke: #ffd54f; stroke-width: 8; opacity: 0; }
