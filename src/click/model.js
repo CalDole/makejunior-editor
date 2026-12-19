@@ -219,12 +219,15 @@ export function setValue(state, blockId, value) {
   return { ...state, rows: state.rows.map((row) => ({ ...row, blocks: row.blocks.map(set) })) };
 }
 
+const needsCar = (row) => allBlocks(row).some((b) => blockTypes[b.type].car);
+
 // The program format that the engines' translator understands. Loose rows are left out.
 // There, "repeat forever" holds the steps that stand before the end piece here.
 export function toProgram(state) {
+  const scripts = state.rows.filter(isScript);
   return {
-    car: false,
-    scripts: state.rows.filter(isScript).map((row) => {
+    car: scripts.some(needsCar),
+    scripts: scripts.map((row) => {
       const [start, ...steps] = row.blocks.map(stepOf);
       if (!hasEnd(row)) return { start, steps };
       const [name] = steps.pop();

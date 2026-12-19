@@ -28,9 +28,20 @@ aside {
   display: flex; align-items: center; gap: 20px;
 }
 #blocks { flex: 1; min-width: 0; display: grid; gap: 8px; }
+#top { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-width: 0; }
+#kinds { flex: none; display: flex; gap: 8px; }
+#kinds[hidden] { display: none; }
+/* Both kinds of commands need the same height, so that nothing jumps when switching. */
+#top:has(#kinds:not([hidden])) + #commands { min-height: 92px; }
+#kinds button {
+  width: 64px; height: 56px; border-radius: 16px; background: #fff; opacity: 0.6;
+  display: grid; place-items: center; font-size: 34px; line-height: 1;
+}
+#kinds svg { width: 42px; }
+#kinds button[aria-pressed="true"], #car[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 5px #1565c0; }
 #caps, #commands { display: flex; gap: 10px; align-items: center; min-width: 0; }
-#blocks button { cursor: grab; touch-action: none; min-width: 0; }
-#blocks svg { display: block; width: 100%; height: auto; }
+#blocks [data-type] { cursor: grab; touch-action: none; min-width: 0; }
+#blocks [data-type] svg { display: block; width: 100%; height: auto; }
 
 .round {
   width: 76px; height: 76px; border-radius: 50%; background: #fff;
@@ -106,10 +117,13 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 }
 #programs[open] { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 #slots { flex: 1; min-height: 0; width: 100%; display: grid; grid-template: 1fr 1fr / 1fr 1fr 1fr; gap: 20px; }
-#bar { display: flex; gap: 40px; align-items: center; }
+#bar { display: flex; gap: 24px; align-items: center; }
 #levels { display: flex; gap: 12px; }
 #levels button { height: 60px; padding: 0 18px; border-radius: 30px; background: #fff; font-size: 26px; opacity: 0.6; }
 #levels button[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 5px #1565c0; }
+#car { width: 76px; height: 60px; border-radius: 30px; background: #fff; font-size: 34px; line-height: 1; opacity: 0.6; }
+#model { width: 250px; height: 48px; border: 0; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 16px; background: #fff; }
+#model[hidden] { display: none; }
 #share { width: 60px; height: 60px; font-size: 30px; color: #000; }
 #programs::backdrop { background: #0006; }
 #slots button {

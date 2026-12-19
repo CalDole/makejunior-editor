@@ -23,7 +23,8 @@ npm run dev      # keep this window open
 Picture blocks snap together from left to right. A repeat stretches
 around other blocks. Tapping a block opens its choices, for example another
 picture or button B. A drawn micro:bit imitates the blocks. Stars in the folder choose
-between 8 blocks and all 14. At the highest level, repeats and forks go into each other. The folder also holds six
+between 8 blocks and all 14. At the highest level, repeats and forks go into each other. A
+switch in the folder adds blocks for a robot car. Those programs need a micro:bit V2. The folder also holds six
 programs, saved only in this browser. A program can be copied as a link, with all
 its blocks in the part after the `#`. One button sends the program to a real
 micro:bit over USB; engine B makes the file for that.
@@ -34,6 +35,7 @@ micro:bit over USB; engine B makes the file for that.
 | `src/click/blocks.js` | The blocks and their shapes |
 | `src/click/model.js` | Rules for building scripts, without any drawing |
 | `src/click/microbit.js` | The drawn micro:bit and playing a program |
+| `src/click/cars.js` | The car models an adult can choose |
 | `src/click/sensors.js` | What the drawn micro:bit feels: light, shaking, buttons |
 | `src/click/programs.js` | Six programs: saving on the device, small pictures |
 | `src/click/link.js` | A program as a link, and back |

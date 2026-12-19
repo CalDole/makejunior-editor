@@ -25,7 +25,10 @@ const blocks = {
   forkOther: ["jr.forkOther"],
   forward: ["jrCar.forward", number],
   back: ["jrCar.back", number],
+  turnLeft: ["jrCar.turnLeft", number],
   turnRight: ["jrCar.turnRight", number],
+  setSpeed: ["jrCar.setSpeed", choice("JrCarSpeed")],
+  lights: ["jrCar.lights", choice("JrCarSwitch")],
 };
 
 function call([block, parameter], body, indent) {
@@ -47,7 +50,8 @@ export function toProject(program) {
   const dependencies = program.car
     ? { core: "*", "makejunior-car": "github:CalDole/pxt-makejunior-car#v0.1.0" }
     : { core: "*", makejunior: "github:CalDole/pxt-makejunior#v0.1.0" };
-  const setup = program.car ? "jrCar.start(robot.elecfreaksCuteBot)\n" : "";
+  // Without a model the micro:bit shows arrows instead of driving.
+  const setup = program.car && program.model ? `jrCar.start(robot.${program.model})\n` : "";
   const code = setup + program.scripts.map((s) => call(s.start, s.steps, "")).join("");
   return {
     "main.ts": code,
@@ -58,6 +62,8 @@ export function toProject(program) {
       dependencies,
       files: ["main.blocks", "main.ts", "README.md"],
       preferredEditor: "tsprj",
+      // Car programs are too big for a micro:bit V1. The file then holds only a stand-in for it.
+      ...(program.car && { disablesVariants: ["mbdal"] }),
     }),
   };
 }

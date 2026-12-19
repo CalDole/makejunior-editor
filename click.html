@@ -31,7 +31,18 @@
     </aside>
     <footer id="palette">
       <div id="blocks">
-        <div id="caps"></div>
+        <div id="top">
+          <div id="caps"></div>
+          <div id="kinds" hidden>
+            <button data-kind="microbit" aria-label="Blocks for the micro:bit">
+              <svg viewBox="6 23 48 36" aria-hidden="true">
+                <rect x="8" y="25" width="44" height="32" rx="6" fill="#1d2528" />
+                <path d="M30 49l-8-8a5 5 0 0 1 8-6 5 5 0 0 1 8 6z" fill="#ff3b30" />
+              </svg>
+            </button>
+            <button data-kind="car" aria-label="Blocks for the car">🚗</button>
+          </div>
+        </div>
         <div id="commands"></div>
       </div>
       <div id="tools">
@@ -44,8 +55,10 @@
     <dialog id="programs" aria-label="My programs">
       <div id="slots"></div>
       <div id="bar">
-      <div id="levels"></div>
-      <button id="share" class="round" title="Copy a link to the open program" aria-label="Copy a link to the open program">🔗</button>
+        <div id="levels"></div>
+        <button id="car" title="Show the blocks for a robot car" aria-label="Show the blocks for a robot car">🚗</button>
+        <select id="model" title="Car model" aria-label="Car model"></select>
+        <button id="share" class="round" title="Copy a link to the open program" aria-label="Copy a link to the open program">🔗</button>
       </div>
     </dialog>
     <div id="note" role="alert" hidden></div>

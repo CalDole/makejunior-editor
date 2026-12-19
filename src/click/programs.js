@@ -1,5 +1,6 @@
 // The six programs of a child: saving them on this device and drawing them small.
 import { drawBlock, svg } from "./blocks.js";
+import { cars } from "./cars.js";
 import * as model from "./model.js";
 
 const SLOTS = 6;
@@ -39,6 +40,16 @@ export function readLevel() {
   return Number.isInteger(level) && level >= 1 && level <= LEVELS ? level : 1;
 }
 export const writeLevel = (level) => write(`${KEY}-level`, String(level));
+
+// Whether the car blocks are offered, and the car model. They belong to this device, not to a program.
+export function readCar() {
+  const name = read(`${KEY}-car-model`);
+  return { on: read(`${KEY}-car`) === "on", model: cars.some(([id]) => id === name) ? name : "" };
+}
+export function writeCar({ on, model: name }) {
+  write(`${KEY}-car`, on ? "on" : "off");
+  write(`${KEY}-car-model`, name);
+}
 
 const EDGE = 16;
 

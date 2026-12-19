@@ -174,6 +174,18 @@ test("endlessly nested links are refused without a crash", () => {
   }
 });
 
+test("only programs with car blocks use the car extension and need a V2", () => {
+  const files = (state, model_) => toProject({ ...model.toProgram(state), model: model_ });
+  const plain = files(build("start", "picture"), "elecfreaksCuteBot");
+  assert.ok(!/jrCar/.test(plain["main.ts"]) && !/car|disables/.test(plain["pxt.json"]));
+  const inLane = build("start", "repeat", "forward");
+  assert.deepEqual(names(inLane), ["start repeat(forward)"]);
+  assert.match(files(inLane, "yahboomTinyBit")["main.ts"], /^jrCar\.start\(robot\.yahboomTinyBit\)\n/);
+  assert.match(files(inLane, "")["main.ts"], /^jr\.onStart/);
+  assert.deepEqual(JSON.parse(files(inLane, "")["pxt.json"]).disablesVariants, ["mbdal"]);
+  assert.equal(model.toProgram(build("forward")).car, false, "loose blocks do not count");
+});
+
 test("every choice can be set, saved, loaded and translated", () => {
   for (const [type, { choices = [], cap }] of Object.entries(blockTypes)) {
     for (const { value } of choices) {

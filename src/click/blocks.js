@@ -33,8 +33,14 @@ const sensors = [
 // `level` is the level from which the palette shows a block, 1 if it is missing.
 // `fills` blocks fill up from left to right while they run.
 // `senses` blocks go on when a sensor says yes. Their value is the sensor.
+// `car` blocks need a robot car. `drive` blocks show an arrow on the screen, and one
+// step takes `time` milliseconds at medium speed, as in the extension.
 // `cap` begins a script, `end` closes it, and `lanes` is the number of lanes for other blocks.
 // `label` is only for screen readers, never visible.
+const steps = (from1to) => Array.from({ length: from1to }, (_, i) => ({ value: i + 1, text: String(i + 1), label: String(i + 1) }));
+const carLengths = { car: true, time: 500, color: "#64879d", choices: steps(5) };
+const quarterTurns = { car: true, time: 350, color: "#64879d", choices: steps(4) };
+
 export const blockTypes = {
   start: { name: "onStart", cap: true, color: "#f2b705", icon: "🏁", label: "Start" },
   button: {
@@ -100,6 +106,26 @@ export const blockTypes = {
   },
   // Repeats everything that stands before it.
   forever: { name: "repeatForever", end: true, color: "#e57399", icon: "♾️", label: "Repeat forever" },
+  forward: { name: "forward", drive: "North", icon: "⬆️", label: "Drive forward", ...carLengths },
+  back: { name: "back", drive: "South", icon: "⬇️", label: "Drive back", ...carLengths },
+  turnLeft: { name: "turnLeft", drive: "West", icon: "⬅️", label: "Turn left", ...quarterTurns },
+  turnRight: { name: "turnRight", drive: "East", icon: "➡️", label: "Turn right", ...quarterTurns },
+  speed: {
+    // Begins with fast, because medium is the speed without this block.
+    name: "setSpeed", value: "Fast", car: true, color: "#64879d", icon: "💨", label: "Speed",
+    choices: [
+      { value: "Slow", text: "🐢", label: "Slow" },
+      { value: "Medium", text: "🚶", label: "Medium" },
+      { value: "Fast", text: "🐇", label: "Fast" },
+    ],
+  },
+  lights: {
+    name: "lights", car: true, color: "#64879d", icon: "💡", label: "Headlights",
+    choices: [
+      { value: "On", text: "▶️", label: "On" },
+      { value: "Off", text: "⏹️", label: "Off" },
+    ],
+  },
 };
 
 // A block is { type, value, lanes }. The value is missing when there is nothing to choose,

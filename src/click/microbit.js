@@ -1,5 +1,5 @@
 // A drawn micro:bit that only imitates the blocks. It is not the MakeCode simulator.
-import { eventOf, svg } from "./blocks.js";
+import { blockTypes, eventOf, svg } from "./blocks.js";
 import { isEnd, isScript } from "./model.js";
 import { playSound, stopSound } from "./sounds.js";
 
@@ -8,9 +8,16 @@ const pictures = {
   Happy: "..... .#.#. ..... #...# .###.",
   Sad: "..... .#.#. ..... .###. #...#",
   Star: "..#.. ##### .###. .#.#. #...#",
+  North: "..#.. .###. #.#.# ..#.. ..#..",
+  South: "..#.. ..#.. #.#.# .###. ..#..",
+  West: "..#.. .#... ##### .#... ..#..",
+  East: "..#.. ...#. ##### ...#. ..#..",
 };
 // Pictures appear at once on a micro:bit. Here each step stays lit long enough to be seen.
 const SHORTEST_STEP = 450;
+// As in the car extension.
+const POWER = { Slow: 30, Medium: 50, Fast: 80 };
+const REST_AFTER_DRIVING = 100;
 
 export function drawMicrobit() {
   const leds = [];
@@ -95,6 +102,16 @@ export function createPlayer(microbit, sensors, view) {
   // The sensor is looked at once, when the script comes to the fork.
   const runFork = (play, block) => runRound(play, block.lanes[sensors.sees(block.value) ? 0 : 1]);
 
+  // A faster car needs less time for the same distance.
+  async function runDrive(play, block) {
+    const { drive, time } = blockTypes[block.type];
+    microbit.show(drive);
+    await pause((block.value * time * POWER.Medium) / play.power);
+    if (play !== current) return;
+    microbit.show();
+    await pause(REST_AFTER_DRIVING);
+  }
+
   async function runScript(play, row) {
     const steps = row.blocks.slice(1);
     if (!steps.length || !isEnd(steps.at(-1))) return runBlocks(play, steps);
@@ -109,8 +126,9 @@ export function createPlayer(microbit, sensors, view) {
   async function runBlocks(play, blocks) {
     for (const block of blocks) {
       view.running(block.id, true, block.type === "wait" ? block.value * 100 : 0);
-      if (block.lanes) {
-        await { repeat: runTimes, repeatUntil: runUntil, fork: runFork }[block.type](play, block);
+      const { lanes, drive } = blockTypes[block.type];
+      if (lanes || drive) {
+        await ({ repeat: runTimes, repeatUntil: runUntil, fork: runFork }[block.type] ?? runDrive)(play, block);
         if (play !== current) return;
         view.running(block.id, false);
         continue;
@@ -118,6 +136,7 @@ export function createPlayer(microbit, sensors, view) {
       let time = SHORTEST_STEP;
       if (block.type === "picture") microbit.show(block.value);
       if (block.type === "clear") microbit.show();
+      if (block.type === "speed") play.power = POWER[block.value];
       if (block.type === "sound") time = playSound(block.value);
       if (block.type === "wait") time = block.value * 100;
       await Promise.all([pause(time), block.type === "waitUntil" && watch(play, block.value)]);
@@ -167,7 +186,7 @@ export function createPlayer(microbit, sensors, view) {
       microbit.show();
       // watched: sensors that a script is waiting for.
       // busy: events whose scripts are running. They are ignored until the scripts are done.
-      const play = { scripts: new Map(), busy: new Set(), watched: [] };
+      const play = { scripts: new Map(), busy: new Set(), watched: [], power: POWER.Medium };
       for (const row of scripts) {
         const event = eventOf(row.blocks[0]);
         play.scripts.set(event, [...(play.scripts.get(event) ?? []), row]);

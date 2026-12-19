@@ -1,11 +1,13 @@
 import {
   WIDTH, HEIGHT, PALETTE_HEIGHT, blockTypes, drawBlock, eventOf, labelOf, newBlock, sizeOf, svg,
 } from "./blocks.js";
+import { cars } from "./cars.js";
 import * as model from "./model.js";
 import { createPlayer, drawMicrobit } from "./microbit.js";
 import { fromHash, hasProgram, pageFor, toLink } from "./link.js";
 import {
-  LEVELS, drawSmall, onOtherTab, readLevel, readPrograms, readSlot, writeLevel, writeProgram, writeSlot,
+  LEVELS, drawSmall, onOtherTab, readCar, readLevel, readPrograms, readSlot,
+  writeCar, writeLevel, writeProgram, writeSlot,
 } from "./programs.js";
 import { sendProgram } from "./send.js";
 import { createSensors } from "./sensors.js";
@@ -290,7 +292,7 @@ function showSending(look, text) {
 }
 
 $("send").onclick = async () => {
-  const program = model.toProgram(state);
+  const program = { ...model.toProgram(state), model: car.model };
   if (!program.scripts.length) return showCaps();
   let text = "Send to micro:bit";
   showSending("busy", "Sending");
@@ -302,6 +304,7 @@ $("send").onclick = async () => {
     console.error(error);
     text = error.code === "unsupported"
       ? "This browser cannot send over USB. Use Chrome or Edge."
+      : error.code === "needs-v2" ? "The car blocks need a micro:bit V2. This one is a V1."
       : `Not sent: ${error.message}`;
     showSending("failed", text);
   }
@@ -344,25 +347,52 @@ for (const [type, { label, cap, lanes }] of Object.entries(blockTypes)) {
 let shownLevel = readLevel();
 // Only the highest level lets repeats and forks go into each other.
 const nesting = () => shownLevel === LEVELS;
-function showLevel(level) {
-  shownLevel = level;
-  for (const button of $("blocks").querySelectorAll("button")) {
-    button.hidden = (blockTypes[button.dataset.type].level ?? 1) > level;
+// With a car, the second row shows either the commands of the micro:bit or those of the car.
+const car = readCar();
+let kind = "microbit";
+function showPalette() {
+  if (!car.on) kind = "microbit";
+  for (const button of $("blocks").querySelectorAll("[data-type]")) {
+    const type = blockTypes[button.dataset.type];
+    const otherKind = type.cap ? type.car && !car.on : !!type.car !== (kind === "car");
+    button.hidden = (type.level ?? 1) > shownLevel || otherKind;
   }
-  [...$("levels").children].forEach((star, i) => star.setAttribute("aria-pressed", i + 1 === level));
+  [...$("levels").children].forEach((star, i) => star.setAttribute("aria-pressed", i + 1 === shownLevel));
+  $("kinds").hidden = !car.on;
+  for (const button of $("kinds").children) button.setAttribute("aria-pressed", button.dataset.kind === kind);
+  $("car").setAttribute("aria-pressed", car.on);
+  $("model").hidden = !car.on;
 }
+for (const button of $("kinds").children) {
+  button.onclick = () => {
+    kind = button.dataset.kind;
+    showPalette();
+  };
+}
+$("car").onclick = () => {
+  car.on = !car.on;
+  writeCar(car);
+  showPalette();
+};
+for (const [id, name] of cars) $("model").add(new Option(name, id));
+$("model").value = car.model;
+$("model").onchange = () => {
+  car.model = $("model").value;
+  writeCar(car);
+};
 for (let level = 1; level <= LEVELS; level++) {
   const button = document.createElement("button");
   button.textContent = "⭐".repeat(level);
   button.title = `Show the blocks up to level ${level}`;
   button.setAttribute("aria-label", button.title);
   button.onclick = () => {
+    shownLevel = level;
     writeLevel(level);
-    showLevel(level);
+    showPalette();
   };
   $("levels").append(button);
 }
-showLevel(shownLevel);
+showPalette();
 
 $("undo").onclick = () => {
   player.stop();
@@ -496,7 +526,7 @@ const inside = (element, x, y) => {
   return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 };
 
-const draggable = (event) => event.target.closest("#blocks button, #rows .block");
+const draggable = (event) => event.target.closest("#blocks [data-type], #rows .block");
 
 // Without this, a finger on a block scrolls the area instead of moving the block.
 document.addEventListener("touchstart", (event) => draggable(event) && event.preventDefault(), {

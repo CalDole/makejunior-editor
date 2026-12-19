@@ -25,6 +25,14 @@ async function build(files) {
   }
 }
 
+// Checked before sending, because sending pauses the micro:bit first.
+async function connectFor(program) {
+  const version = await connect();
+  if (program.car && version === "V1") {
+    throw Object.assign(new Error("Car programs need a micro:bit V2"), { code: "needs-v2" });
+  }
+}
+
 // onProgress gets a number from 0 to 1 while the program is being transferred.
 // Resolves to false when no micro:bit was chosen.
 export async function sendProgram(program, onProgress) {
@@ -33,7 +41,7 @@ export async function sendProgram(program, onProgress) {
   lastBuild = lastBuild.catch(() => {}).then(() => build(files));
   try {
     // Building goes on while the browser shows its device list.
-    const [, hex] = await Promise.all([connect(), lastBuild]);
+    const [, hex] = await Promise.all([connectFor(program), lastBuild]);
     await send(hex, (stage, part) => part !== undefined && onProgress(part));
     return true;
   } catch (error) {

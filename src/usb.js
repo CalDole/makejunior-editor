@@ -6,10 +6,12 @@ const usb = createUSBConnection();
 let ready;
 
 // The browser shows its device list only right after a click, so connect first.
+// Resolves to the version of the micro:bit, "V1" or "V2".
 export async function connect() {
   ready ??= usb.initialize();
   await ready;
   if (usb.status !== "Connected") await usb.connect();
+  return usb.getBoardVersion();
 }
 
 export async function send(hex, onProgress) {
