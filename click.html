@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>MakeJunior click model</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧩</text></svg>" />
+    <link rel="stylesheet" href="/src/click/style.css" />
+  </head>
+  <body>
+    <main id="area"><svg id="rows"></svg></main>
+    <aside>
+      <div id="microbit"></div>
+      <div id="moves">
+        <button class="round" data-event="onTilt:Left" aria-label="Tilt left">⬅️</button>
+        <button class="round" data-event="onShake" aria-label="Shake">📳</button>
+        <button class="round" data-event="onTilt:Right" aria-label="Tilt right">➡️</button>
+      </div>
+      <div id="actions">
+        <button id="play" class="round" aria-label="Play">▶️</button>
+        <button id="send" class="round" aria-label="Send to micro:bit" title="Send to micro:bit">
+          <svg viewBox="0 0 60 60" aria-hidden="true">
+            <path d="M30 2v15M22 10l8 9 8-9" fill="none" stroke="#1565c0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+            <rect x="8" y="25" width="44" height="32" rx="6" fill="#1d2528" />
+            <path d="M30 49l-8-8a5 5 0 0 1 8-6 5 5 0 0 1 8 6z" fill="#ff3b30" />
+          </svg>
+        </button>
+      </div>
+    </aside>
+    <footer id="palette">
+      <div id="blocks"></div>
+      <button id="undo" class="round" aria-label="Undo">↩️</button>
+      <div id="bin" role="img" aria-label="Bin">🗑️</div>
+    </footer>
+    <div id="choices" hidden></div>
+    <svg id="dragged"></svg>
+    <script type="module" src="/src/click/main.js"></script>
+  </body>
+</html>

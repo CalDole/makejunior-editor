@@ -1,0 +1,406 @@
+import { WIDTH, HEIGHT, blockTypes, drawBlock, eventOf, labelOf, newBlock, roomIn, svg } from "./blocks.js";
+import * as model from "./model.js";
+import { createPlayer, drawMicrobit } from "./microbit.js";
+import { sendProgram } from "./send.js";
+import { playSound } from "./sounds.js";
+
+const STORAGE_KEY = "makejunior-click-model";
+const UNDO_STEPS = 50;
+const $ = (id) => document.getElementById(id);
+const area = $("area");
+const rowsView = $("rows");
+
+let state = model.load(readStorage());
+let undoSteps = [];
+let drag = null;
+
+// Storage can be switched off in a browser. The editor then works without it.
+function readStorage() {
+  try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
+}
+function writeStorage() {
+  try { localStorage.setItem(STORAGE_KEY, model.save(state)); } catch { /* not saved */ }
+}
+
+// ---------- Drawing ----------
+
+const drawn = new Map(); // block id -> element
+
+// `ghosts` are the blocks that are still being dragged: they mark the gap.
+function render(shown = state, ghosts = new Set()) {
+  const seen = new Set();
+  let right = 0;
+  let bottom = 0;
+  for (const row of shown.rows) {
+    const loose = !model.isScript(row);
+    for (const { block, x } of model.layout(row)) {
+      seen.add(block.id);
+      let element = drawn.get(block.id);
+      if (!element) {
+        element = svg("g", { class: "block" });
+        element.dataset.id = block.id;
+        element.dataset.type = block.type;
+        if (blockTypes[block.type].choices) {
+          element.setAttribute("tabindex", 0);
+          element.setAttribute("role", "button");
+        }
+        drawn.set(block.id, element);
+        rowsView.append(element);
+      }
+      const label = labelOf(block);
+      const look = `${label} ${roomIn(block)}`;
+      if (element.dataset.look !== look) {
+        element.dataset.look = look;
+        element.setAttribute("aria-label", label);
+        element.replaceChildren(...drawBlock(block).children);
+      }
+      element.style.transform = `translate(${row.x + x}px, ${row.y}px)`;
+      element.classList.toggle("loose", loose);
+      element.classList.toggle("ghost", ghosts.has(block.id));
+    }
+    right = Math.max(right, row.x + model.rowWidth(row));
+    bottom = Math.max(bottom, row.y + model.rowHeight(row));
+  }
+  for (const [id, element] of drawn) {
+    if (seen.has(id)) continue;
+    element.remove();
+    drawn.delete(id);
+  }
+  rowsView.style.width = `${right + WIDTH}px`;
+  rowsView.style.height = `${bottom + HEIGHT / 2}px`;
+  $("undo").disabled = undoSteps.length === 0;
+  // Shaking and tilting are only offered when a script waits for them.
+  const events = shown.rows.filter(model.isScript).map((row) => eventOf(row.blocks[0]));
+  for (const button of $("moves").children) {
+    button.style.visibility = events.includes(button.dataset.event) ? "visible" : "hidden";
+  }
+}
+
+function change(next) {
+  if (model.save(next) !== model.save(state)) {
+    undoSteps = [...undoSteps, state].slice(-UNDO_STEPS);
+    state = next;
+    writeStorage();
+  }
+  render();
+}
+
+// ---------- Playing ----------
+
+const microbit = drawMicrobit();
+$("microbit").append(microbit.board);
+const moves = [...$("moves").children]; // shake and tilt
+// What a child can press to make an event happen: event -> element
+const controls = new Map([
+  ...Object.entries(microbit.buttons),
+  ...moves.map((button) => [button.dataset.event, button]),
+]);
+const player = createPlayer(microbit, {
+  waiting(ids, events) {
+    for (const [id, element] of drawn) element.classList.toggle("waiting", ids.includes(id));
+    for (const [event, button] of controls) button.classList.toggle("waiting", events.includes(event));
+  },
+  running: (id, on) => drawn.get(id)?.classList.toggle("running", on),
+  ended() {
+    for (const element of drawn.values()) element.classList.remove("running");
+    $("play").textContent = "▶️";
+    $("play").setAttribute("aria-label", "Play");
+  },
+});
+
+function wiggle(element) {
+  element.classList.remove("wiggle");
+  void element.getBoundingClientRect(); // restarts the animation
+  element.classList.add("wiggle");
+  setTimeout(() => element.classList.remove("wiggle"), 1000);
+}
+
+// Nothing can start: show the blocks that begin a script.
+function showCaps() {
+  for (const button of $("blocks").children) {
+    if (blockTypes[button.dataset.type].cap) wiggle(button);
+  }
+}
+
+$("play").onclick = () => {
+  if (player.isPlaying()) return player.stop();
+  if (player.play(state)) {
+    if (player.isPlaying()) {
+      $("play").textContent = "⏹️";
+      $("play").setAttribute("aria-label", "Stop");
+    }
+  } else {
+    showCaps();
+  }
+};
+
+async function trigger(event) {
+  if (!(await player.trigger(event))) wiggle($("play"));
+}
+for (const [name, button] of Object.entries(microbit.buttons)) {
+  button.addEventListener("click", () => trigger(name));
+  button.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    if (!event.repeat) trigger(name);
+  });
+}
+for (const button of moves) {
+  button.onclick = () => {
+    microbit.move(button.dataset.event);
+    trigger(button.dataset.event);
+  };
+}
+
+// ---------- Choosing on a block ----------
+
+let choosing = null; // id of the block whose choices are shown
+let justClosed = null; // a second tap on the same block only closes them
+
+function closeChoices() {
+  choosing = null;
+  $("choices").hidden = true;
+}
+
+function openChoices(blockId) {
+  const block = state.rows.flatMap(model.allBlocks).find((b) => b.id === blockId);
+  const { choices } = blockTypes[block.type];
+  if (!choices) return;
+  choosing = blockId;
+  const buttons = choices.map(({ value, icon, text, label }) => {
+    const button = document.createElement("button");
+    button.textContent = icon ?? text;
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-pressed", value === block.value);
+    button.onclick = () => {
+      player.stop();
+      change(model.setValue(state, blockId, value));
+      closeChoices();
+      drawn.get(blockId).focus({ preventScroll: true });
+      if (block.type === "sound") playSound(value);
+    };
+    return button;
+  });
+  const row = $("choices");
+  row.replaceChildren(...buttons);
+  row.hidden = false;
+  // Above the block, or below it when there is no room. Never outside the window.
+  const box = drawn.get(blockId).querySelector(".shape").getBoundingClientRect();
+  const arrow = drawn.get(blockId).querySelector(".more").getBoundingClientRect();
+  const left = (arrow.left + arrow.right - row.offsetWidth) / 2;
+  const above = box.top - row.offsetHeight - 10;
+  row.style.left = `${Math.max(8, Math.min(left, innerWidth - row.offsetWidth - 8))}px`;
+  row.style.top = `${above < 8 ? box.bottom + 10 : above}px`;
+}
+
+document.addEventListener("pointerdown", (event) => {
+  justClosed = null;
+  if (choosing === null || event.target.closest("#choices")) return;
+  justClosed = choosing;
+  closeChoices();
+});
+rowsView.addEventListener("keydown", (event) => {
+  const block = event.target.closest(".block");
+  if (!block || (event.key !== "Enter" && event.key !== " ")) return;
+  event.preventDefault();
+  openChoices(Number(block.dataset.id));
+  $("choices").querySelector("[aria-pressed=true]").focus();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || choosing === null) return;
+  drawn.get(choosing).focus({ preventScroll: true });
+  closeChoices();
+});
+area.addEventListener("scroll", closeChoices);
+window.addEventListener("resize", closeChoices);
+
+// ---------- Sending to a real micro:bit ----------
+
+const RESULT_TIME = 3000;
+
+// The text is for adults and screen readers. Children see the colour ring, a tick or a cross.
+function showSending(look, text) {
+  const button = $("send");
+  button.classList.remove("busy", "done", "failed");
+  if (look) button.classList.add(look);
+  button.disabled = !!look;
+  button.style.setProperty("--part", 0);
+  button.title = text;
+  button.setAttribute("aria-label", text);
+}
+
+$("send").onclick = async () => {
+  const program = model.toProgram(state);
+  if (!program.scripts.length) return showCaps();
+  let text = "Send to micro:bit";
+  showSending("busy", "Sending");
+  try {
+    const sent = await sendProgram(program, (part) => $("send").style.setProperty("--part", part));
+    if (!sent) return showSending("", text);
+    showSending("done", "Sent");
+  } catch (error) {
+    console.error(error);
+    text = error.code === "unsupported"
+      ? "This browser cannot send over USB. Use Chrome or Edge."
+      : `Not sent: ${error.message}`;
+    showSending("failed", text);
+  }
+  // After a failure the reason stays in the tooltip until the next try.
+  setTimeout(() => showSending("", text), RESULT_TIME);
+};
+
+// ---------- Palette, undo ----------
+
+function addByClick(type) {
+  player.stop();
+  closeChoices();
+  const before = new Set(drawn.keys());
+  change(model.add(state, type));
+  const added = [...drawn.keys()].find((id) => !before.has(id));
+  // A script has only one end piece: show the one that is already there.
+  if (added === undefined) wiggle(drawn.get(model.lastRow(state).blocks.at(-1).id).querySelector(".shape"));
+  drawn.get(added ?? model.lastRow(state).blocks.at(-1).id).scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+for (const [type, { label, wraps }] of Object.entries(blockTypes)) {
+  const button = document.createElement("button");
+  button.dataset.type = type;
+  button.setAttribute("aria-label", label);
+  const width = wraps ? 174 : 106;
+  const picture = svg("svg", { viewBox: `-2 -2 ${width} ${wraps ? 106 : 84}` });
+  // In the palette a repeat is narrower, to save space.
+  picture.append(drawBlock(newBlock(type), 30));
+  button.style.flexBasis = `${width - 4}px`;
+  button.append(picture);
+  // Mouse and touch are handled below. This is for the keyboard.
+  button.addEventListener("click", (event) => event.detail === 0 && addByClick(type));
+  $("blocks").append(button);
+}
+
+$("undo").onclick = () => {
+  player.stop();
+  closeChoices();
+  state = undoSteps.pop() ?? state;
+  writeStorage();
+  render();
+};
+
+// ---------- Dragging ----------
+
+const START_DISTANCE = 6;
+
+// Position on the block area, also when it is scrolled.
+function toArea(x, y) {
+  const box = area.getBoundingClientRect();
+  return { x: x - box.left + area.scrollLeft, y: y - box.top + area.scrollTop };
+}
+const inside = (element, x, y) => {
+  const box = element.getBoundingClientRect();
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+};
+
+const draggable = (event) => event.target.closest("#blocks button, #rows .block");
+
+// Without this, a finger on a block scrolls the area instead of moving the block.
+document.addEventListener("touchstart", (event) => draggable(event) && event.preventDefault(), {
+  passive: false,
+});
+
+document.addEventListener("pointerdown", (event) => {
+  if (drag || event.button !== 0) return;
+  const source = draggable(event);
+  if (!source) return;
+  const box = source.querySelector(".shape").getBoundingClientRect();
+  drag = {
+    pointer: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    grabX: event.clientX - box.left,
+    grabY: event.clientY - box.top,
+    type: source.dataset.type,
+    blockId: source.dataset.id && Number(source.dataset.id),
+    row: null, // filled when the movement begins
+  };
+});
+
+function beginDrag() {
+  player.stop();
+  if (drag.blockId) {
+    const lifted = model.lift(state, drag.blockId);
+    drag.rest = lifted.state;
+    drag.row = lifted.row;
+  } else {
+    drag.rest = state;
+    drag.row = model.newRow(drag.type);
+  }
+  for (const { block, x } of model.layout(drag.row)) {
+    const element = drawBlock(block);
+    element.style.transform = `translate(${x}px, 0)`;
+    $("dragged").append(element);
+  }
+  document.body.classList.add("dragging");
+}
+
+function endDrag() {
+  drag = null;
+  $("dragged").replaceChildren();
+  $("dragged").style.transform = "";
+  $("bin").classList.remove("open");
+  document.body.classList.remove("dragging");
+}
+
+// Where the dragged blocks would go now: "bin", "area" or "outside".
+const target = (event) =>
+  inside($("bin"), event.clientX, event.clientY) ? "bin"
+    : inside(area, event.clientX, event.clientY) ? "area" : "outside";
+
+function moveDrag(event) {
+  const left = event.clientX - drag.grabX;
+  const top = event.clientY - drag.grabY;
+  $("dragged").style.transform = `translate(${left}px, ${top}px)`;
+  Object.assign(drag.row, toArea(left, top));
+  const place = target(event);
+  $("bin").classList.toggle("open", place === "bin");
+  const snaps = place === "area" && model.findSlot(drag.rest, drag.row);
+  if (snaps) render(model.drop(drag.rest, drag.row), new Set(model.allBlocks(drag.row).map((b) => b.id)));
+  else render(drag.rest);
+}
+
+document.addEventListener("pointermove", (event) => {
+  if (event.pointerId !== drag?.pointer) return;
+  if (!drag.row) {
+    const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+    if (distance < START_DISTANCE) return;
+    beginDrag();
+  }
+  moveDrag(event);
+});
+
+document.addEventListener("pointerup", (event) => {
+  if (event.pointerId !== drag?.pointer) return;
+  if (!drag.row) {
+    const { type, blockId } = drag;
+    endDrag();
+    if (!blockId) addByClick(type);
+    else if (blockId !== justClosed) openChoices(blockId);
+    return;
+  }
+  moveDrag(event);
+  const { rest, row } = drag;
+  const place = target(event);
+  endDrag();
+  if (place === "area") change(model.drop(rest, row));
+  else if (place === "bin") change(rest);
+  else render(); // dropped elsewhere: everything stays as it was
+});
+
+function cancelDrag() {
+  if (!drag) return;
+  endDrag();
+  render();
+}
+document.addEventListener("pointercancel", (event) => event.pointerId === drag?.pointer && cancelDrag());
+window.addEventListener("blur", cancelDrag);
+document.addEventListener("keydown", (event) => event.key === "Escape" && cancelDrag());
+
+render();

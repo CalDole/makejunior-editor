@@ -1,0 +1,167 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as model from "../src/click/model.js";
+import { WIDTH, HEIGHT, blockTypes, newBlock, stepOf } from "../src/click/blocks.js";
+import { toProject } from "../src/translate.js";
+
+const types = Object.keys(blockTypes);
+const build = (...list) => list.reduce(model.add, model.empty());
+const name = (b) => (b.inside ? `${b.type}(${b.inside.map(name).join(" ")})` : b.type);
+const names = (state) => state.rows.map((r) => r.blocks.map(name).join(" "));
+const countOf = (state) => state.rows.flatMap(model.allBlocks).length;
+const at = (type, x, y) => model.newRow(type, x, y);
+
+function check(state, count) {
+  const ids = state.rows.flatMap((r) => model.allBlocks(r).map((b) => b.id));
+  assert.equal(new Set(ids).size, ids.length, "every block once");
+  assert.equal(ids.length, count, "no block lost");
+  for (const row of state.rows) {
+    assert.ok(row.blocks.length > 0 && row.x >= 0 && row.y >= 0);
+    assert.ok(row.blocks.slice(1).every((b) => !model.isCap(b)), "caps only in front");
+    assert.ok(row.blocks.slice(0, -1).every((b) => !model.isEnd(b)), "end piece only at the end");
+    for (const b of row.blocks.flatMap((r) => r.inside ?? [])) {
+      assert.ok(!model.isCap(b) && !model.isEnd(b) && !model.isRepeat(b), "only commands in a repeat");
+    }
+    for (const other of state.rows) {
+      if (other === row) continue;
+      const apart =
+        row.y + model.rowHeight(row) <= other.y || other.y + model.rowHeight(other) <= row.y ||
+        row.x + model.rowWidth(row) <= other.x || other.x + model.rowWidth(other) <= row.x;
+      assert.ok(apart, "rows do not cover each other");
+    }
+  }
+}
+
+test("click builds 'press A, see a heart'", () => {
+  const state = build("button", "picture");
+  assert.deepEqual(names(state), ["button picture"]);
+  assert.match(toProject(model.toProgram(state))["main.ts"], /jr\.onButton\(JrButton\.A, function \(\) \{\n\s+jr\.showPicture\(JrPicture\.Heart\)\n\}\)/);
+});
+
+test("a clicked cap goes in front of a loose row, otherwise starts a new one", () => {
+  assert.deepEqual(names(build("picture", "button")), ["button picture"]);
+  assert.deepEqual(names(build("button", "picture", "start", "wait")), ["button picture", "start wait"]);
+});
+
+test("insert between two blocks, never in front of a cap", () => {
+  const state = build("button", "picture");
+  const { x, y } = state.rows[0];
+  assert.deepEqual(names(model.drop(state, at("wait", x + WIDTH, y))), ["button wait picture"]);
+  assert.equal(model.findSlot(state, at("wait", x - WIDTH, y)), null);
+  assert.equal(model.findSlot(state, at("start", x + WIDTH, y)), null);
+});
+
+test("moving a block takes everything to its right along", () => {
+  const state = build("button", "picture", "sound", "wait");
+  const { state: rest, row } = model.lift(state, state.rows[0].blocks[2].id);
+  assert.deepEqual(names(rest), ["button picture"]);
+  assert.deepEqual(row.blocks.map((b) => b.type), ["sound", "wait"]);
+});
+
+test("damaged storage gives an empty area", () => {
+  const bad = [null, "", "{", "[]", '{"version":2,"rows":[]}', '{"version":1}',
+    '{"version":1,"rows":[{"x":0,"y":0,"steps":[]}]}',
+    '{"version":1,"rows":[{"x":0,"y":0,"steps":[["wait",10],["onStart"]]}]}',
+    '{"version":1,"rows":[{"x":0,"y":0,"steps":[["format","C"]]}]}',
+    '{"version":1,"rows":[{"x":0,"y":0,"steps":[["repeatForever"],["clear"]]}]}',
+    '{"version":1,"rows":[{"x":0,"y":0,"steps":[["repeat",4]]}]}',
+    '{"version":1,"rows":[{"x":0,"y":0,"steps":[["clear",[]]]}]}',
+    '{"version":1,"rows":[{"x":0,"y":0,"steps":[["repeat",4,[["repeat",4,[]]]]]}]}'];
+  for (const text of bad) assert.deepEqual(model.load(text), model.empty(), String(text));
+});
+
+test("click fills an empty repeat first, then goes on behind it", () => {
+  assert.deepEqual(names(build("start", "repeat", "picture", "wait")), ["start repeat(picture) wait"]);
+  assert.deepEqual(names(build("start", "repeat", "repeat")), ["start repeat() repeat()"]);
+});
+
+test("an end piece stays last, and a script has only one", () => {
+  const state = build("start", "forever", "picture", "wait");
+  assert.deepEqual(names(state), ["start picture wait forever"]);
+  assert.equal(model.add(state, "forever"), state);
+  const { x, y } = state.rows[0];
+  assert.equal(model.findSlot(state, at("sound", x + 4 * WIDTH, y))?.index, 3);
+  assert.equal(model.findSlot(build("start", "picture"), at("forever", x + WIDTH, y))?.index, 2);
+  assert.equal(model.findSlot(build("start", "repeat"), at("forever", x + WIDTH, y)), null);
+});
+
+test("blocks go into a repeat and out again, a repeat does not go into a repeat", () => {
+  let state = build("start", "repeat");
+  const { x, y } = state.rows[0];
+  const inside = x + 2 * WIDTH;
+  state = model.drop(state, at("picture", inside, y));
+  state = model.drop(state, at("wait", inside + WIDTH, y));
+  state = model.drop(state, at("clear", inside, y));
+  assert.deepEqual(names(state), ["start repeat(clear picture wait)"]);
+  assert.equal(model.findSlot(state, at("repeat", inside + WIDTH, y)), null);
+  const behind = model.drop(state, at("sound", x + model.rowWidth(state.rows[0]), y));
+  assert.deepEqual(names(behind), ["start repeat(clear picture wait) sound"]);
+  const { state: rest, row } = model.lift(behind, behind.rows[0].blocks[1].inside[1].id);
+  assert.deepEqual(names(rest), ["start repeat(clear) sound"]);
+  assert.deepEqual(row.blocks.map(name), ["picture", "wait"]);
+  assert.equal(row.x, inside + WIDTH);
+});
+
+test("loops are translated", () => {
+  const state = build("button", "repeat", "picture", "wait", "forever");
+  assert.deepEqual(model.toProgram(state).scripts[0].steps, [
+    ["repeatForever", null, [["repeat", 4, [["showPicture", "Heart"]]], ["wait", 10]]],
+  ]);
+  const code = toProject(model.toProgram(state))["main.ts"].replace(/\s+/g, " ");
+  assert.ok(code.includes("jr.repeatForever(function () { jr.repeat(4, function () { jr.showPicture(JrPicture.Heart) }) jr.wait(10) })"), code);
+});
+
+test("every choice can be set, saved, loaded and translated", () => {
+  for (const [type, { choices = [], cap }] of Object.entries(blockTypes)) {
+    for (const { value } of choices) {
+      if (cap) {
+        const before = build(type, "picture");
+        const state = model.setValue(before, before.rows[0].blocks[0].id, value);
+        assert.deepEqual(model.toProgram(state).scripts[0].start, stepOf({ type, value }));
+        assert.deepEqual(model.toProgram(model.load(model.save(state))), model.toProgram(state));
+        assert.ok(toProject(model.toProgram(state))["main.ts"].includes(`.${value}, function`));
+        continue;
+      }
+      const before = build("start", type);
+      const state = model.setValue(before, before.rows[0].blocks[1].id, value);
+      assert.deepEqual(model.toProgram(state).scripts[0].steps, [stepOf({ ...newBlock(type), value })]);
+      assert.deepEqual(model.toProgram(model.load(model.save(state))), model.toProgram(state));
+      assert.ok(toProject(model.toProgram(state))["main.ts"].includes(String(value)));
+    }
+  }
+});
+
+test("5000 random moves keep every rule", () => {
+  let seed = 7;
+  const random = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  let state = model.empty();
+  let count = 0;
+  for (let i = 0; i < 5000; i++) {
+    const all = state.rows.flatMap(model.allBlocks);
+    const move = random(10);
+    if (all.length) {
+      const { id, type } = all[random(all.length)];
+      const { choices } = blockTypes[type];
+      if (choices) state = model.setValue(state, id, choices[random(choices.length)].value);
+    }
+    if (move < 2 && count < 40) {
+      const before = state;
+      state = model.add(state, types[random(types.length)]);
+      if (state !== before) count++;
+    } else if (move < 5 && count < 40) {
+      state = model.drop(state, at(types[random(types.length)], random(1200) - 50, random(900) - 50));
+      count++;
+    } else if (all.length) {
+      const lifted = model.lift(state, all[random(all.length)].id);
+      if (move === 9) {
+        state = lifted.state;
+        count -= model.allBlocks(lifted.row).length;
+      } else {
+        state = model.drop(lifted.state, { ...lifted.row, x: random(1200) - 50, y: random(900) - 50 });
+      }
+    }
+    check(state, count);
+    const again = model.load(model.save(state));
+    assert.equal(model.save(again), model.save(state));
+  }
+});

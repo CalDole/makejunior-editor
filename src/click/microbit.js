@@ -1,0 +1,161 @@
+// A drawn micro:bit that only imitates the blocks. It is not the MakeCode simulator.
+import { eventOf, svg } from "./blocks.js";
+import { isEnd, isScript } from "./model.js";
+import { playSound, stopSound } from "./sounds.js";
+
+const pictures = {
+  Heart: ".#.#. ##### ##### .###. ..#..",
+  Happy: "..... .#.#. ..... #...# .###.",
+  Sad: "..... .#.#. ..... .###. #...#",
+  Star: "..#.. ##### .###. .#.#. #...#",
+};
+// Pictures appear at once on a micro:bit. Here each step stays lit long enough to be seen.
+const SHORTEST_STEP = 450;
+
+export function drawMicrobit() {
+  const leds = [];
+  const board = svg("svg", { viewBox: "0 0 260 210", class: "microbit" });
+  board.append(svg("rect", { x: 5, y: 5, width: 250, height: 200, rx: 22, fill: "#1d2528" }));
+  for (let i = 0; i < 25; i++) {
+    const led = svg("rect", {
+      class: "led", x: 84 + (i % 5) * 21, y: 40 + Math.floor(i / 5) * 21, width: 9, height: 15, rx: 2,
+    });
+    leds.push(led);
+    board.append(led);
+  }
+  for (let i = 0; i < 5; i++) {
+    board.append(svg("circle", { cx: 36 + i * 47, cy: 180, r: 13, fill: "#d9b13b" }));
+    board.append(svg("circle", { cx: 36 + i * 47, cy: 180, r: 6, fill: "#fff" }));
+  }
+  const drawButton = (name, x) => {
+    const button = svg("g", { class: `push button-${name.toLowerCase()}`, role: "button", tabindex: 0, "aria-label": `Button ${name}` });
+    button.append(
+      svg("circle", { class: "halo", cx: x, cy: 90, r: 27 }),
+      svg("rect", { x: x - 20, y: 70, width: 40, height: 40, rx: 6, fill: "#b9c0c4" }),
+      svg("circle", { class: "knob", cx: x, cy: 90, r: 13 }),
+      svg("text", { class: "letter", x, y: 128 }, name)
+    );
+    board.append(button);
+    return button;
+  };
+  const buttons = { "onButton:A": drawButton("A", 42), "onButton:B": drawButton("B", 218) };
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  return {
+    board,
+    buttons,
+    // Moves the drawn board as a child would move a real one.
+    move(event) {
+      if (still.matches) return;
+      const turns = { "onTilt:Left": [0, -16, -16, 0], "onTilt:Right": [0, 16, 16, 0] }[event];
+      board.animate(
+        turns
+          ? turns.map((angle) => ({ transform: `rotate(${angle}deg)` }))
+          : [0, -12, 12, -12, 12, -12, 12, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+        { duration: turns ? 900 : 500, easing: "ease-in-out" }
+      );
+    },
+    // Shows a picture by its name. Without a name the screen is wiped.
+    show(name) {
+      const dots = (pictures[name] ?? "").replaceAll(" ", "");
+      leds.forEach((led, i) => led.classList.toggle("on", dots[i] === "#"));
+    },
+  };
+}
+
+// view: { waiting(blockIds, events), running(blockId, on), ended() }
+export function createPlayer(microbit, view) {
+  let current = null;
+
+  const pause = (time) => new Promise((resolve) => setTimeout(resolve, time));
+
+  async function runScript(play, row) {
+    const steps = row.blocks.slice(1);
+    if (!steps.length || !isEnd(steps.at(-1))) return runBlocks(play, steps);
+    const end = steps.pop();
+    view.running(end.id, true);
+    while (play === current) await runRound(play, steps);
+  }
+
+  // Once through the blocks of a loop. Without blocks it still takes some time.
+  const runRound = (play, blocks) => (blocks.length ? runBlocks(play, blocks) : pause(SHORTEST_STEP));
+
+  async function runBlocks(play, blocks) {
+    for (const block of blocks) {
+      view.running(block.id, true);
+      if (block.inside) {
+        for (let i = 0; i < block.value && play === current; i++) await runRound(play, block.inside);
+        if (play !== current) return;
+        view.running(block.id, false);
+        continue;
+      }
+      let time = SHORTEST_STEP;
+      if (block.type === "picture") microbit.show(block.value);
+      if (block.type === "clear") microbit.show();
+      if (block.type === "sound") time = playSound(block.value);
+      if (block.type === "wait") time = block.value * 100;
+      await pause(time);
+      if (play !== current) return;
+      view.running(block.id, false);
+    }
+  }
+
+  // Runs scripts side by side. Resolves to false when the program was stopped meanwhile.
+  async function runScripts(play, rows) {
+    await Promise.all(rows.map((row) => runScript(play, row)));
+    return play === current;
+  }
+
+  // Scripts whose event has not happened yet, or that are done and wait again.
+  function showWaiting(play) {
+    const events = [...play.scripts.keys()].filter((event) => !play.busy.has(event));
+    view.waiting(events.flatMap((event) => play.scripts.get(event).map((row) => row.blocks[0].id)), events);
+  }
+
+  function stop() {
+    if (!current) return;
+    current = null;
+    stopSound();
+    view.waiting([], []);
+    view.ended();
+  }
+
+  return {
+    stop,
+    isPlaying: () => !!current,
+    // Returns false when there is no script to play.
+    play(state) {
+      stop();
+      const scripts = state.rows.filter(isScript);
+      if (!scripts.length) return false;
+      microbit.show();
+      // busy: events whose scripts are running. They are ignored until the scripts are done.
+      const play = { scripts: new Map(), busy: new Set() };
+      for (const row of scripts) {
+        const event = eventOf(row.blocks[0]);
+        play.scripts.set(event, [...(play.scripts.get(event) ?? []), row]);
+      }
+      const atStart = play.scripts.get("onStart") ?? [];
+      play.scripts.delete("onStart");
+      current = play;
+      showWaiting(play);
+      runScripts(play, atStart).then((finished) => {
+        // A program that waits for an event or repeats forever never ends by itself.
+        if (finished && !play.scripts.size) stop();
+      });
+      return true;
+    },
+    // Returns false when nothing is being played.
+    async trigger(event) {
+      const play = current;
+      if (!play) return false;
+      if (play.busy.has(event) || !play.scripts.has(event)) return true;
+      play.busy.add(event);
+      showWaiting(play);
+      if (await runScripts(play, play.scripts.get(event))) {
+        play.busy.delete(event);
+        showWaiting(play);
+      }
+      return true;
+    },
+  };
+}
