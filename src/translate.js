@@ -1,7 +1,9 @@
 // Translates the JR program format into code that uses the MakeJunior extensions.
 
 const choice = (type) => (value) => `${type}.${value}`;
-const sensor = (value) => `jr.sensor(JrSensor.${value})`;
+const carSensors = ["Wall", "Line", "LineLeft", "LineRight"];
+const sensor = (value) =>
+  carSensors.includes(value) ? `jrCar.sensor(JrCarSensor.${value})` : `jr.sensor(JrSensor.${value})`;
 const number = (value) => {
   if (!Number.isInteger(value)) throw new Error(`Not a whole number: ${value}`);
   return String(value);
@@ -28,6 +30,7 @@ const blocks = {
   turnLeft: ["jrCar.turnLeft", number],
   turnRight: ["jrCar.turnRight", number],
   setSpeed: ["jrCar.setSpeed", choice("JrCarSpeed")],
+  motor: ["jrCar.motor", choice("JrCarSwitch")],
   lights: ["jrCar.lights", choice("JrCarSwitch")],
 };
 

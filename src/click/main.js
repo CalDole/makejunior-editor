@@ -105,7 +105,7 @@ const microbit = drawMicrobit();
 $("microbit").append(microbit.board);
 const mat = createMat();
 $("mat").append(mat.view);
-const sensors = createSensors();
+const sensors = createSensors(mat);
 const moves = [...$("moves").children]; // shake, tilt and light
 // What a child can press to make events happen: [element, events]
 const controls = [
@@ -118,6 +118,8 @@ const player = createPlayer(microbit, mat, sensors, {
   showsArrows: () => !car.model,
   waiting(ids, events) {
     for (const [id, element] of drawn) element.classList.toggle("waiting", ids.includes(id));
+    mat.view.classList.toggle("wants-wall", events.includes("sensor:Wall"));
+    mat.view.classList.toggle("wants-line", events.some((event) => event.startsWith("sensor:Line")));
     for (const [button, own] of controls) {
       button.classList.toggle("waiting", own.some((event) => events.includes(event)));
     }
@@ -239,7 +241,9 @@ function openChoices(blockId) {
   if (!choices) return;
   choosing = blockId;
   openedAt = scrolledTo();
-  const buttons = choices.map(({ value, icon, text, label }) => {
+  // The sensors of the car are only offered when there is one.
+  const offered = choices.filter((choice) => !choice.car || car.on || choice.value === block.value);
+  const buttons = offered.map(({ value, icon, text, label }) => {
     const button = document.createElement("button");
     button.textContent = icon ?? text;
     button.setAttribute("aria-label", label);

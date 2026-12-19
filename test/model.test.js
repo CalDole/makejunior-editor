@@ -186,6 +186,14 @@ test("only programs with car blocks use the car extension and need a V2", () => 
   assert.equal(model.toProgram(build("forward")).car, false, "loose blocks do not count");
 });
 
+test("sensors of the car make a car program", () => {
+  const before = build("start", "waitUntil", "picture");
+  assert.equal(model.toProgram(before).car, false);
+  const state = model.setValue(before, before.rows[0].blocks[1].id, "LineLeft");
+  assert.equal(model.toProgram(state).car, true);
+  assert.ok(toProject(model.toProgram(state))["main.ts"].includes("jr.waitUntil(jrCar.sensor(JrCarSensor.LineLeft))"));
+});
+
 test("every choice can be set, saved, loaded and translated", () => {
   for (const [type, { choices = [], cap }] of Object.entries(blockTypes)) {
     for (const { value } of choices) {
@@ -215,6 +223,8 @@ test("5000 random moves keep every rule", () => {
   const depthOf = (b) => (b.lanes ? 1 + Math.max(0, ...b.lanes.flat().map(depthOf)) : 0);
   for (let i = 0; i < 5000; i++) {
     const nesting = i > 1500;
+    // Repeats and forks more often, so that some are nested deeply.
+    const pool = nesting && random(3) === 0 ? types.filter((type) => blockTypes[type].lanes) : types;
     const all = state.rows.flatMap(model.allBlocks);
     const move = random(10);
     if (all.length) {
@@ -224,10 +234,10 @@ test("5000 random moves keep every rule", () => {
     }
     if (move < 2 && count < 40) {
       const before = state;
-      state = model.add(state, types[random(types.length)]);
+      state = model.add(state, pool[random(pool.length)]);
       if (state !== before) count++;
     } else if (move < 5 && count < 40) {
-      state = model.drop(state, at(types[random(types.length)], random(1200) - 50, random(900) - 50), nesting);
+      state = model.drop(state, at(pool[random(pool.length)], random(1200) - 50, random(900) - 50), nesting);
       count++;
     } else if (all.length) {
       const lifted = model.lift(state, all[random(all.length)].id);

@@ -26,6 +26,10 @@ const sensors = [
   { value: "Shaken", text: "📳", label: "Shaken" },
   { value: "ButtonA", text: "✊A", label: "Button A held" },
   { value: "ButtonB", text: "✊B", label: "Button B held" },
+  { value: "Wall", text: "🧱", label: "Wall ahead", car: true },
+  { value: "Line", text: "⬛", label: "Line", car: true },
+  { value: "LineLeft", text: "⬅️⬛", label: "Line on the left", car: true },
+  { value: "LineRight", text: "⬛➡️", label: "Line on the right", car: true },
 ];
 
 // `name` and the chosen value are the block in the MakeJunior program format.
@@ -33,7 +37,7 @@ const sensors = [
 // `level` is the level from which the palette shows a block, 1 if it is missing.
 // `fills` blocks fill up from left to right while they run.
 // `senses` blocks go on when a sensor says yes. Their value is the sensor.
-// `car` blocks need a robot car. `drive` blocks show an arrow on the screen, and one
+// `car` blocks and choices need a robot car. `drive` blocks show an arrow on the screen, and one
 // step takes `time` milliseconds at medium speed, as in the extension.
 // `cap` begins a script, `end` closes it, and `lanes` is the number of lanes for other blocks.
 // `label` is only for screen readers, never visible.
@@ -119,6 +123,14 @@ export const blockTypes = {
       { value: "Fast", text: "🐇", label: "Fast" },
     ],
   },
+  // Drives until it is switched off.
+  motor: {
+    name: "motor", level: 2, car: true, color: "#64879d", icon: "⚙️", label: "Motor",
+    choices: [
+      { value: "On", text: "▶️", label: "On" },
+      { value: "Off", text: "⏹️", label: "Off" },
+    ],
+  },
   lights: {
     name: "lights", car: true, color: "#64879d", icon: "💡", label: "Headlights",
     choices: [
@@ -157,6 +169,9 @@ export function blockOfStep(step) {
     if (match) return { ...match, ...(lanes.length && { lanes }) };
   }
 }
+
+export const needsCar = ({ type, value }) =>
+  !!(blockTypes[type].car || blockTypes[type].choices?.find((c) => c.value === value).car);
 
 export const labelOf = ({ type, value }) => {
   const { choices, label } = blockTypes[type];
@@ -226,7 +241,7 @@ export function drawBlock(block, palette = false) {
   );
   if (text) g.append(svg("text", { class: "value", x: middle, y: choices ? 56 : 64 }, text));
   if (lanes?.length === 2) {
-    const place = palette ? [85, "value"] : [topOf(block, 1) + HEIGHT / 2, "icon"];
+    const place = palette ? [85, "value"] : [topOf(block, 1) + HEIGHT / 2, [...text].length > 2 ? "value" : "icon"];
     g.append(...crossedOut(text, middle, ...place));
   }
   // A small arrow shows that the block can be tapped to choose something else.

@@ -96,7 +96,7 @@ aside { transition: background 0.3s; }
 #rows .ghost .more { display: none; }
 
 #choices {
-  position: fixed; z-index: 4; display: flex; gap: 10px; padding: 12px;
+  position: fixed; z-index: 4; display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; max-width: calc(100vw - 16px);
   background: #fff; border-radius: 18px; box-shadow: 0 4px 18px #0006;
 }
 #choices[hidden] { display: none; }
@@ -157,6 +157,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .mat { display: block; width: 100%; height: 100%; }
 .mat .wall { fill: #fdf6e3; stroke: #8d6e63; stroke-width: 6; }
 .mat .squares { stroke: #d9cdb0; stroke-width: 1.5; stroke-dasharray: 4 4; }
+.mat .line { fill: none; stroke: #222; }
+.mat .obstacle { fill: #c1693c; stroke: #7b3f1d; stroke-width: 3; }
+.wants-wall .wall, .wants-wall .obstacle, .wants-line .line { animation: wanted 0.9s ease-in-out infinite alternate; }
+@keyframes wanted { to { stroke: #ffb300; } }
 .beam { fill: #ffeb3b; opacity: 0; }
 .lit .beam { opacity: 0.75; }
 

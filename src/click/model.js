@@ -8,7 +8,7 @@
 // Repeats and forks only go into a lane when `nesting` is allowed.
 
 import {
-  WIDTH, HEIGHT, ARM, blockTypes, blockOfStep, heightOfAll, newBlock, stepOf, topOf, widthOf, widthOfAll,
+  WIDTH, HEIGHT, ARM, blockTypes, blockOfStep, heightOfAll, needsCar as blockNeedsCar, newBlock, stepOf, topOf, widthOf, widthOfAll,
 } from "./blocks.js";
 
 const MARGIN = 16;
@@ -219,7 +219,7 @@ export function setValue(state, blockId, value) {
   return { ...state, rows: state.rows.map((row) => ({ ...row, blocks: row.blocks.map(set) })) };
 }
 
-export const needsCar = (row) => allBlocks(row).some((b) => blockTypes[b.type].car);
+export const needsCar = (row) => allBlocks(row).some(blockNeedsCar);
 
 // The program format that the engines' translator understands. Loose rows are left out.
 // There, "repeat forever" holds the steps that stand before the end piece here.

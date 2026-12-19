@@ -18,6 +18,8 @@ const SHORTEST_STEP = 450;
 // As in the car extension.
 const POWER = { Slow: 30, Medium: 50, Fast: 80 };
 const REST_AFTER_DRIVING = 100;
+// While the motor is on, the next blocks must not come much later than on a real car.
+const STEP_WHILE_DRIVING = 100;
 
 export function drawMicrobit() {
   const leds = [];
@@ -99,7 +101,7 @@ export function createPlayer(microbit, mat, sensors, view) {
   // When the sensor says yes from the beginning, there is no round at all.
   async function runUntil(play, block) {
     let seen = sensors.sees(block.value);
-    if (seen) return pause(SHORTEST_STEP);
+    if (seen) return pause(shortestStep());
     watch(play, block.value).then(() => (seen = true));
     while (!seen && play === current) await runRound(play, block.lanes[0]);
   }
@@ -124,6 +126,11 @@ export function createPlayer(microbit, mat, sensors, view) {
     await pause(REST_AFTER_DRIVING);
   }
 
+  function runMotor(play, on) {
+    mat.motor(on, (blockTypes.forward.time * POWER.Medium) / play.power);
+    if (view.showsArrows()) microbit.show(on ? blockTypes.forward.drive : undefined);
+  }
+
   async function runScript(play, row) {
     const steps = row.blocks.slice(1);
     if (!steps.length || !isEnd(steps.at(-1))) return runBlocks(play, steps);
@@ -132,8 +139,10 @@ export function createPlayer(microbit, mat, sensors, view) {
     while (play === current) await runRound(play, steps);
   }
 
+  const shortestStep = () => (mat.isMotorOn() ? STEP_WHILE_DRIVING : SHORTEST_STEP);
+
   // Once through the blocks of a loop. Without blocks it still takes some time.
-  const runRound = (play, blocks) => (blocks.length ? runBlocks(play, blocks) : pause(SHORTEST_STEP));
+  const runRound = (play, blocks) => (blocks.length ? runBlocks(play, blocks) : pause(shortestStep()));
 
   async function runBlocks(play, blocks) {
     for (const block of blocks) {
@@ -145,7 +154,8 @@ export function createPlayer(microbit, mat, sensors, view) {
         view.running(block.id, false);
         continue;
       }
-      let time = SHORTEST_STEP;
+      if (block.type === "motor") runMotor(play, block.value === "On");
+      let time = shortestStep();
       if (block.type === "picture") microbit.show(block.value);
       if (block.type === "clear") microbit.show();
       if (block.type === "lights") mat.lights(block.value === "On");
@@ -212,7 +222,8 @@ export function createPlayer(microbit, mat, sensors, view) {
       showWaiting(play);
       runScripts(play, atStart).then((finished) => {
         // A program that waits for an event or repeats forever never ends by itself.
-        if (finished && !play.scripts.size) stop();
+        // A car whose motor is still on drives on, like a real one.
+        if (finished && !play.scripts.size && !mat.isMotorOn()) stop();
       });
       return true;
     },
