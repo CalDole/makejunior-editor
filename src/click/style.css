@@ -140,6 +140,26 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 }
 #note[hidden] { display: none; }
 
+.strip rect:first-child { height: 68px; }
+.strip .pin { display: none; }
+.strip .screen { transform: translate(44px, -20px) scale(0.66); }
+.strip .push { transform: translateY(-51px); }
+.strip .button-a .letter { transform: translate(38px, -38px); }
+.strip .button-b .letter { transform: translate(-38px, -38px); }
+
+#mat { display: none; }
+.with-car #mat { display: block; flex: 1 1 0; min-height: 0; width: 100%; }
+.with-car aside { gap: 10px; padding: 12px; }
+.with-car #moves { height: 48px; }
+.with-car #play, .with-car #send { width: 84px; height: 84px; font-size: 42px; }
+/* The mat gets the room of the buttons for shaking, tilting and light when there are none. */
+.with-car #moves:not(:has(:not([hidden]))) { display: none; }
+.mat { display: block; width: 100%; height: 100%; }
+.mat .wall { fill: #fdf6e3; stroke: #8d6e63; stroke-width: 6; }
+.mat .squares { stroke: #d9cdb0; stroke-width: 1.5; stroke-dasharray: 4 4; }
+.beam { fill: #ffeb3b; opacity: 0; }
+.lit .beam { opacity: 0.75; }
+
 .led { fill: #3a4448; }
 .led.on { fill: #ff3b30; }
 .push { cursor: pointer; touch-action: none; }

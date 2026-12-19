@@ -3,6 +3,7 @@ import {
 } from "./blocks.js";
 import { cars } from "./cars.js";
 import * as model from "./model.js";
+import { createMat } from "./mat.js";
 import { createPlayer, drawMicrobit } from "./microbit.js";
 import { fromHash, hasProgram, pageFor, toLink } from "./link.js";
 import {
@@ -72,6 +73,12 @@ function render(shown = state, ghosts = new Set()) {
   rowsView.style.width = `${right + WIDTH}px`;
   rowsView.style.height = `${bottom + HEIGHT / 2}px`;
   $("undo").disabled = undoSteps.length === 0;
+  // Programs for the car get the play mat. Not while dragging, so that nothing jumps.
+  if (!drag) {
+    const withCar = shown.rows.filter(model.isScript).some(model.needsCar);
+    document.body.classList.toggle("with-car", withCar);
+    microbit.strip(withCar);
+  }
   // Shaking, tilting and light are only offered when a script needs them.
   const needed = shown.rows.filter(model.isScript).flatMap((row) => [
     eventOf(row.blocks[0]),
@@ -96,6 +103,8 @@ function change(next) {
 
 const microbit = drawMicrobit();
 $("microbit").append(microbit.board);
+const mat = createMat();
+$("mat").append(mat.view);
 const sensors = createSensors();
 const moves = [...$("moves").children]; // shake, tilt and light
 // What a child can press to make events happen: [element, events]
@@ -104,7 +113,9 @@ const controls = [
   ...moves.map((button) => [button, button.dataset.events.split(" ")]),
 ];
 const fillings = new Map(); // block id -> animation of a block that fills up
-const player = createPlayer(microbit, sensors, {
+const player = createPlayer(microbit, mat, sensors, {
+  // Like a real micro:bit: arrows only when no car is chosen.
+  showsArrows: () => !car.model,
   waiting(ids, events) {
     for (const [id, element] of drawn) element.classList.toggle("waiting", ids.includes(id));
     for (const [button, own] of controls) {
@@ -437,6 +448,7 @@ function openSlot(next) {
   state = programs[slot];
   undoSteps = undoOfSlot[slot];
   writeSlot(slot);
+  mat.reset();
   area.scrollTo(0, 0);
   render();
 }

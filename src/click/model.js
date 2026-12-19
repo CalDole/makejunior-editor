@@ -219,7 +219,7 @@ export function setValue(state, blockId, value) {
   return { ...state, rows: state.rows.map((row) => ({ ...row, blocks: row.blocks.map(set) })) };
 }
 
-const needsCar = (row) => allBlocks(row).some((b) => blockTypes[b.type].car);
+export const needsCar = (row) => allBlocks(row).some((b) => blockTypes[b.type].car);
 
 // The program format that the engines' translator understands. Loose rows are left out.
 // There, "repeat forever" holds the steps that stand before the end piece here.

@@ -21,18 +21,20 @@ const REST_AFTER_DRIVING = 100;
 
 export function drawMicrobit() {
   const leds = [];
-  const board = svg("svg", { viewBox: "0 0 260 210", class: "microbit" });
+  const board = svg("svg", { class: "microbit" });
+  const screen = svg("g", { class: "screen" });
   board.append(svg("rect", { x: 5, y: 5, width: 250, height: 200, rx: 22, fill: "#1d2528" }));
   for (let i = 0; i < 25; i++) {
     const led = svg("rect", {
       class: "led", x: 84 + (i % 5) * 21, y: 40 + Math.floor(i / 5) * 21, width: 9, height: 15, rx: 2,
     });
     leds.push(led);
-    board.append(led);
+    screen.append(led);
   }
+  board.append(screen);
   for (let i = 0; i < 5; i++) {
-    board.append(svg("circle", { cx: 36 + i * 47, cy: 180, r: 13, fill: "#d9b13b" }));
-    board.append(svg("circle", { cx: 36 + i * 47, cy: 180, r: 6, fill: "#fff" }));
+    board.append(svg("circle", { class: "pin", cx: 36 + i * 47, cy: 180, r: 13, fill: "#d9b13b" }));
+    board.append(svg("circle", { class: "pin", cx: 36 + i * 47, cy: 180, r: 6, fill: "#fff" }));
   }
   const drawButton = (name, x) => {
     const button = svg("g", { class: `push button-${name.toLowerCase()}`, role: "button", tabindex: 0, "aria-label": `Button ${name}` });
@@ -46,10 +48,17 @@ export function drawMicrobit() {
     return button;
   };
   const buttons = { A: drawButton("A", 42), B: drawButton("B", 218) };
+  // As a low strip it only has the buttons and the screen, to make room for the play mat.
+  const strip = (on) => {
+    board.classList.toggle("strip", on);
+    board.setAttribute("viewBox", on ? "0 0 260 78" : "0 0 260 210");
+  };
+  strip(false);
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   return {
     board,
     buttons,
+    strip,
     // Moves the drawn board as a child would move a real one.
     move(event) {
       if (still.matches) return;
@@ -69,8 +78,8 @@ export function drawMicrobit() {
   };
 }
 
-// view: { waiting(blockIds, events), running(blockId, on, milliseconds), ended() }
-export function createPlayer(microbit, sensors, view) {
+// view: { showsArrows(), waiting(blockIds, events), running(blockId, on, milliseconds), ended() }
+export function createPlayer(microbit, mat, sensors, view) {
   let current = null;
 
   const pause = (time) => new Promise((resolve) => setTimeout(resolve, time));
@@ -105,10 +114,13 @@ export function createPlayer(microbit, sensors, view) {
   // A faster car needs less time for the same distance.
   async function runDrive(play, block) {
     const { drive, time } = blockTypes[block.type];
-    microbit.show(drive);
-    await pause((block.value * time * POWER.Medium) / play.power);
+    const duration = (block.value * time * POWER.Medium) / play.power;
+    const arrows = view.showsArrows();
+    mat.drive(block.type, block.value, duration);
+    if (arrows) microbit.show(drive);
+    await pause(duration);
     if (play !== current) return;
-    microbit.show();
+    if (arrows) microbit.show();
     await pause(REST_AFTER_DRIVING);
   }
 
@@ -136,6 +148,7 @@ export function createPlayer(microbit, sensors, view) {
       let time = SHORTEST_STEP;
       if (block.type === "picture") microbit.show(block.value);
       if (block.type === "clear") microbit.show();
+      if (block.type === "lights") mat.lights(block.value === "On");
       if (block.type === "speed") play.power = POWER[block.value];
       if (block.type === "sound") time = playSound(block.value);
       if (block.type === "wait") time = block.value * 100;
@@ -170,6 +183,7 @@ export function createPlayer(microbit, sensors, view) {
   function stop() {
     if (!current) return;
     current = null;
+    mat.stop();
     stopSound();
     view.waiting([], []);
     view.ended();
@@ -184,6 +198,7 @@ export function createPlayer(microbit, sensors, view) {
       const scripts = state.rows.filter(isScript);
       if (!scripts.length) return false;
       microbit.show();
+      mat.reset();
       // watched: sensors that a script is waiting for.
       // busy: events whose scripts are running. They are ignored until the scripts are done.
       const play = { scripts: new Map(), busy: new Set(), watched: [], power: POWER.Medium };

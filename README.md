@@ -36,6 +36,7 @@ micro:bit over USB; engine B makes the file for that.
 | `src/click/model.js` | Rules for building scripts, without any drawing |
 | `src/click/microbit.js` | The drawn micro:bit and playing a program |
 | `src/click/cars.js` | The car models an adult can choose |
+| `src/click/mat.js` | The play mat with the drawn car |
 | `src/click/sensors.js` | What the drawn micro:bit feels: light, shaking, buttons |
 | `src/click/programs.js` | Six programs: saving on the device, small pictures |
 | `src/click/link.js` | A program as a link, and back |
