@@ -119,9 +119,7 @@ function wiggle(element) {
 
 // Nothing can start: show the blocks that begin a script.
 function showCaps() {
-  for (const button of $("blocks").children) {
-    if (blockTypes[button.dataset.type].cap) wiggle(button);
-  }
+  for (const button of $("caps").children) wiggle(button);
 }
 
 $("play").onclick = () => {
@@ -274,6 +272,8 @@ $("send").onclick = async () => {
 
 // ---------- Palette, undo ----------
 
+const PALETTE_SCALE = 0.86;
+
 function addByClick(type) {
   player.stop();
   closeChoices();
@@ -285,7 +285,8 @@ function addByClick(type) {
   drawn.get(added ?? model.lastRow(state).blocks.at(-1).id).scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
-for (const [type, { label, wraps }] of Object.entries(blockTypes)) {
+// Blocks that begin a script stand in a row of their own above the others.
+for (const [type, { label, cap, wraps }] of Object.entries(blockTypes)) {
   const button = document.createElement("button");
   button.dataset.type = type;
   button.setAttribute("aria-label", label);
@@ -293,11 +294,11 @@ for (const [type, { label, wraps }] of Object.entries(blockTypes)) {
   const picture = svg("svg", { viewBox: `-2 -2 ${width} ${wraps ? 106 : 84}` });
   // In the palette a repeat is narrower, to save space.
   picture.append(drawBlock(newBlock(type), 30));
-  button.style.flexBasis = `${width - 4}px`;
+  button.style.flexBasis = `${(width - 4) * PALETTE_SCALE}px`;
   button.append(picture);
   // Mouse and touch are handled below. This is for the keyboard.
   button.addEventListener("click", (event) => event.detail === 0 && addByClick(type));
-  $("blocks").append(button);
+  $(cap ? "caps" : "commands").append(button);
 }
 
 $("undo").onclick = () => {
