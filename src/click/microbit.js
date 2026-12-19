@@ -63,10 +63,34 @@ export function drawMicrobit() {
 }
 
 // view: { waiting(blockIds, events), running(blockId, on, milliseconds), ended() }
-export function createPlayer(microbit, view) {
+export function createPlayer(microbit, sensors, view) {
   let current = null;
 
   const pause = (time) => new Promise((resolve) => setTimeout(resolve, time));
+
+  // Resolves when the sensor says yes or the program is stopped.
+  // Until then the view is told what to do on the micro:bit.
+  async function watch(play, sensor) {
+    const event = `sensor:${sensor}`;
+    play.watched.push(event);
+    showWaiting(play);
+    while (play === current && !sensors.sees(sensor)) await pause(20);
+    play.watched.splice(play.watched.indexOf(event), 1);
+    if (play === current) showWaiting(play);
+  }
+
+  // As in the extension: the sensor is watched all the time, then the round is finished.
+  // When the sensor says yes from the beginning, there is no round at all.
+  async function runUntil(play, block) {
+    let seen = sensors.sees(block.value);
+    if (seen) return pause(SHORTEST_STEP);
+    watch(play, block.value).then(() => (seen = true));
+    while (!seen && play === current) await runRound(play, block.inside);
+  }
+
+  async function runTimes(play, block) {
+    for (let i = 0; i < block.value && play === current; i++) await runRound(play, block.inside);
+  }
 
   async function runScript(play, row) {
     const steps = row.blocks.slice(1);
@@ -83,7 +107,7 @@ export function createPlayer(microbit, view) {
     for (const block of blocks) {
       view.running(block.id, true, block.type === "wait" ? block.value * 100 : 0);
       if (block.inside) {
-        for (let i = 0; i < block.value && play === current; i++) await runRound(play, block.inside);
+        await (block.type === "repeatUntil" ? runUntil : runTimes)(play, block);
         if (play !== current) return;
         view.running(block.id, false);
         continue;
@@ -93,7 +117,7 @@ export function createPlayer(microbit, view) {
       if (block.type === "clear") microbit.show();
       if (block.type === "sound") time = playSound(block.value);
       if (block.type === "wait") time = block.value * 100;
-      await pause(time);
+      await Promise.all([pause(time), block.type === "waitUntil" && watch(play, block.value)]);
       if (play !== current) return;
       view.running(block.id, false);
     }
@@ -117,7 +141,8 @@ export function createPlayer(microbit, view) {
   // Scripts whose event has not happened yet, or that are done and wait again.
   function showWaiting(play) {
     const events = [...play.scripts.keys()].filter((event) => !play.busy.has(event));
-    view.waiting(events.flatMap((event) => play.scripts.get(event).map((row) => row.blocks[0].id)), events);
+    const caps = events.flatMap((event) => play.scripts.get(event).map((row) => row.blocks[0].id));
+    view.waiting(caps, [...events, ...play.watched]);
   }
 
   function stop() {
@@ -137,8 +162,9 @@ export function createPlayer(microbit, view) {
       const scripts = state.rows.filter(isScript);
       if (!scripts.length) return false;
       microbit.show();
+      // watched: sensors that a script is waiting for.
       // busy: events whose scripts are running. They are ignored until the scripts are done.
-      const play = { scripts: new Map(), busy: new Set() };
+      const play = { scripts: new Map(), busy: new Set(), watched: [] };
       for (const row of scripts) {
         const event = eventOf(row.blocks[0]);
         play.scripts.set(event, [...(play.scripts.get(event) ?? []), row]);

@@ -15,10 +15,19 @@ export const widthOfAll = (blocks) => blocks.reduce((sum, block) => sum + widthO
 export const roomIn = (block) => Math.max(WIDTH, widthOfAll(block.inside ?? []));
 export const widthOf = (block) => (block.inside ? ARM + roomIn(block) + RIGHT_ARM : WIDTH);
 
+const sensors = [
+  { value: "Dark", text: "🌙", label: "Dark" },
+  { value: "Bright", text: "☀️", label: "Bright" },
+  { value: "Shaken", text: "📳", label: "Shaken" },
+  { value: "ButtonA", text: "✊A", label: "Button A held" },
+  { value: "ButtonB", text: "✊B", label: "Button B held" },
+];
+
 // `name` and the chosen value are the block in the MakeJunior program format.
 // `choices` are what a child can pick on the block. `value`, or else the first one, is the default.
 // `level` is the level from which the palette shows a block, 1 if it is missing.
 // `fills` blocks fill up from left to right while they run.
+// `senses` blocks go on when a sensor says yes. Their value is the sensor.
 // `cap` begins a script, `end` closes it, and `wraps` stands around other blocks.
 // `label` is only for screen readers, never visible.
 export const blockTypes = {
@@ -67,9 +76,17 @@ export const blockTypes = {
       value, text: value === 5 ? "½" : String(value / 10), label: String(value / 10),
     })),
   },
+  waitUntil: {
+    name: "waitUntil", value: "Shaken", level: 2, senses: true, color: "#f0883e", icon: "⏳", label: "Wait until",
+    choices: sensors,
+  },
   repeat: {
     name: "repeat", value: 4, wraps: true, color: "#e57399", icon: "🔁", label: "Repeat",
     choices: [2, 3, 4, 5, 10].map((value) => ({ value, text: String(value), label: String(value) })),
+  },
+  repeatUntil: {
+    name: "repeatUntil", value: "Shaken", level: 2, senses: true, wraps: true, color: "#e57399", icon: "🔁",
+    label: "Repeat until", choices: sensors,
   },
   // Repeats everything that stands before it.
   forever: { name: "repeatForever", end: true, color: "#e57399", icon: "♾️", label: "Repeat forever" },

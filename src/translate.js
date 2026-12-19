@@ -1,6 +1,7 @@
 // Translates the JR program format into code that uses the MakeJunior extensions.
 
 const choice = (type) => (value) => `${type}.${value}`;
+const sensor = (value) => `jr.sensor(JrSensor.${value})`;
 const number = (value) => {
   if (!Number.isInteger(value)) throw new Error(`Not a whole number: ${value}`);
   return String(value);
@@ -18,6 +19,8 @@ const blocks = {
   wait: ["jr.wait", number],
   repeat: ["jr.repeat", number],
   repeatForever: ["jr.repeatForever"],
+  waitUntil: ["jr.waitUntil", sensor],
+  repeatUntil: ["jr.repeatUntil", sensor],
   forward: ["jrCar.forward", number],
   back: ["jrCar.back", number],
   turnRight: ["jrCar.turnRight", number],

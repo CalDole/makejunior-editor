@@ -6,6 +6,7 @@ import {
   LEVELS, drawSmall, onOtherTab, readLevel, readPrograms, readSlot, writeLevel, writeProgram, writeSlot,
 } from "./programs.js";
 import { sendProgram } from "./send.js";
+import { createSensors } from "./sensors.js";
 import { playSound } from "./sounds.js";
 
 const UNDO_STEPS = 50;
@@ -67,11 +68,15 @@ function render(shown = state, ghosts = new Set()) {
   rowsView.style.width = `${right + WIDTH}px`;
   rowsView.style.height = `${bottom + HEIGHT / 2}px`;
   $("undo").disabled = undoSteps.length === 0;
-  // Shaking and tilting are only offered when a script waits for them.
-  const events = shown.rows.filter(model.isScript).map((row) => eventOf(row.blocks[0]));
-  for (const button of $("moves").children) {
-    button.style.visibility = events.includes(button.dataset.event) ? "visible" : "hidden";
+  // Shaking, tilting and light are only offered when a script needs them.
+  const needed = shown.rows.filter(model.isScript).flatMap((row) => [
+    eventOf(row.blocks[0]),
+    ...model.allBlocks(row).filter((b) => blockTypes[b.type].senses).map((b) => `sensor:${b.value}`),
+  ]);
+  for (const [button, own] of controls) {
+    if (moves.includes(button)) button.hidden = !own.some((event) => needed.includes(event));
   }
+  if (!drag && sensors.light && !needed.includes(`sensor:${sensors.light}`)) setLight(null);
 }
 
 function change(next) {
@@ -87,14 +92,15 @@ function change(next) {
 
 const microbit = drawMicrobit();
 $("microbit").append(microbit.board);
-const moves = [...$("moves").children]; // shake and tilt
+const sensors = createSensors();
+const moves = [...$("moves").children]; // shake, tilt and light
 // What a child can press to make events happen: [element, events]
 const controls = [
-  ...Object.entries(microbit.buttons).map(([name, button]) => [button, [`onButton:${name}`, `whileHeld:${name}`]]),
-  ...moves.map((button) => [button, [button.dataset.event]]),
+  ...Object.entries(microbit.buttons).map(([name, button]) => [button, [`onButton:${name}`, `whileHeld:${name}`, `sensor:Button${name}`]]),
+  ...moves.map((button) => [button, button.dataset.events.split(" ")]),
 ];
 const fillings = new Map(); // block id -> animation of a block that fills up
-const player = createPlayer(microbit, {
+const player = createPlayer(microbit, sensors, {
   waiting(ids, events) {
     for (const [id, element] of drawn) element.classList.toggle("waiting", ids.includes(id));
     for (const [button, own] of controls) {
@@ -153,9 +159,13 @@ for (const [name, button] of Object.entries(microbit.buttons)) {
   let downSince = 0;
   const down = () => {
     downSince = performance.now();
+    sensors.press(name, true);
     player.hold(name, true);
   };
-  const up = () => player.hold(name, false);
+  const up = () => {
+    sensors.press(name, false);
+    player.hold(name, false);
+  };
   button.addEventListener("pointerdown", (event) => event.button === 0 && down());
   for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, up);
   // A long press on a tablet must not open a menu.
@@ -176,16 +186,31 @@ for (const [name, button] of Object.entries(microbit.buttons)) {
   button.addEventListener("keyup", up);
   button.addEventListener("blur", up);
 }
+// Dark and bright stay until they are tapped again.
+function setLight(light) {
+  sensors.light = light;
+  document.body.dataset.light = light ?? "";
+  for (const button of moves) {
+    if (button.dataset.light) button.setAttribute("aria-pressed", button.dataset.light === light);
+  }
+}
+setLight(null);
 for (const button of moves) {
+  const { light, events } = button.dataset;
+  const [event] = events.split(" ");
   button.onclick = () => {
-    microbit.move(button.dataset.event);
-    trigger(button.dataset.event);
+    if (light) return setLight(sensors.light === light ? null : light);
+    if (event === "onShake") sensors.shake();
+    microbit.move(event);
+    trigger(event);
   };
 }
 
 // ---------- Choosing on a block ----------
 
 let choosing = null; // id of the block whose choices are shown
+let openedAt = ""; // how far the area was scrolled at that time
+const scrolledTo = () => `${area.scrollLeft} ${area.scrollTop}`;
 let justClosed = null; // a second tap on the same block only closes them
 
 function closeChoices() {
@@ -198,6 +223,7 @@ function openChoices(blockId) {
   const { choices } = blockTypes[block.type];
   if (!choices) return;
   choosing = blockId;
+  openedAt = scrolledTo();
   const buttons = choices.map(({ value, icon, text, label }) => {
     const button = document.createElement("button");
     button.textContent = icon ?? text;
@@ -242,7 +268,8 @@ document.addEventListener("keydown", (event) => {
   drawn.get(choosing).focus({ preventScroll: true });
   closeChoices();
 });
-area.addEventListener("scroll", closeChoices);
+// Browsers report scrolling a little late, perhaps only after the choices were opened.
+area.addEventListener("scroll", () => scrolledTo() !== openedAt && closeChoices());
 window.addEventListener("resize", closeChoices);
 
 // ---------- Sending to a real micro:bit ----------

@@ -12,9 +12,11 @@
     <aside>
       <div id="microbit"></div>
       <div id="moves">
-        <button class="round" data-event="onTilt:Left" aria-label="Tilt left">⬅️</button>
-        <button class="round" data-event="onShake" aria-label="Shake">📳</button>
-        <button class="round" data-event="onTilt:Right" aria-label="Tilt right">➡️</button>
+        <button class="round" data-events="onTilt:Left" aria-label="Tilt left">⬅️</button>
+        <button class="round" data-events="onShake sensor:Shaken" aria-label="Shake">📳</button>
+        <button class="round" data-events="onTilt:Right" aria-label="Tilt right">➡️</button>
+        <button class="round" data-events="sensor:Dark" data-light="Dark" aria-label="Dark">🌙</button>
+        <button class="round" data-events="sensor:Bright" data-light="Bright" aria-label="Bright">☀️</button>
       </div>
       <div id="actions">
         <button id="play" class="round" aria-label="Play">▶️</button>

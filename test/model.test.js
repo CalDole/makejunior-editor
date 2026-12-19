@@ -125,6 +125,15 @@ test("a program survives the way through a link, damaged links do not", () => {
   assert.equal(pageFor({ hostname: "a.b", origin: "https://a.b", pathname: "/c.html" }), "https://a.b/c.html");
 });
 
+test("sensors are translated, and repeat until holds no other repeat", () => {
+  const state = build("start", "repeatUntil", "picture", "waitUntil");
+  assert.deepEqual(names(state), ["start repeatUntil(picture) waitUntil"]);
+  const code = toProject(model.toProgram(state))["main.ts"].replace(/\s+/g, " ");
+  assert.ok(code.includes("jr.repeatUntil(jr.sensor(JrSensor.Shaken), function () { jr.showPicture(JrPicture.Heart) }) jr.waitUntil(jr.sensor(JrSensor.Shaken))"), code);
+  const { x, y } = state.rows[0];
+  assert.equal(model.findSlot(state, at("repeat", x + 3 * WIDTH, y))?.into ?? null, null);
+});
+
 test("every choice can be set, saved, loaded and translated", () => {
   for (const [type, { choices = [], cap }] of Object.entries(blockTypes)) {
     for (const { value } of choices) {
