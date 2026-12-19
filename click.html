@@ -32,10 +32,14 @@
         <div id="caps"></div>
         <div id="commands"></div>
       </div>
-      <button id="undo" class="round" aria-label="Undo">↩️</button>
-      <div id="bin" role="img" aria-label="Bin">🗑️</div>
+      <div id="tools">
+        <button id="folder" class="round" aria-label="My programs">📁</button>
+        <button id="undo" class="round" aria-label="Undo">↩️</button>
+        <div id="bin" role="img" aria-label="Bin">🗑️</div>
+      </div>
     </footer>
     <div id="choices" hidden></div>
+    <dialog id="programs" aria-label="My programs"></dialog>
     <svg id="dragged"></svg>
     <script type="module" src="/src/click/main.js"></script>
   </body>

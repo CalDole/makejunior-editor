@@ -1,26 +1,21 @@
 import { WIDTH, HEIGHT, blockTypes, drawBlock, eventOf, labelOf, newBlock, roomIn, svg } from "./blocks.js";
 import * as model from "./model.js";
 import { createPlayer, drawMicrobit } from "./microbit.js";
+import { drawSmall, readPrograms, readSlot, writeProgram, writeSlot } from "./programs.js";
 import { sendProgram } from "./send.js";
 import { playSound } from "./sounds.js";
 
-const STORAGE_KEY = "makejunior-click-model";
 const UNDO_STEPS = 50;
 const $ = (id) => document.getElementById(id);
 const area = $("area");
 const rowsView = $("rows");
 
-let state = model.load(readStorage());
-let undoSteps = [];
+const programs = readPrograms();
+const undoOfSlot = programs.map(() => []);
+let slot = readSlot();
+let state = programs[slot];
+let undoSteps = undoOfSlot[slot];
 let drag = null;
-
-// Storage can be switched off in a browser. The editor then works without it.
-function readStorage() {
-  try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
-}
-function writeStorage() {
-  try { localStorage.setItem(STORAGE_KEY, model.save(state)); } catch { /* not saved */ }
-}
 
 // ---------- Drawing ----------
 
@@ -80,7 +75,7 @@ function change(next) {
   if (model.save(next) !== model.save(state)) {
     undoSteps = [...undoSteps, state].slice(-UNDO_STEPS);
     state = next;
-    writeStorage();
+    writeProgram(slot, state);
   }
   render();
 }
@@ -305,9 +300,46 @@ $("undo").onclick = () => {
   player.stop();
   closeChoices();
   state = undoSteps.pop() ?? state;
-  writeStorage();
+  writeProgram(slot, state);
   render();
 };
+
+// ---------- The six programs ----------
+
+$("folder").onclick = () => {
+  cancelDrag();
+  player.stop();
+  closeChoices();
+  programs[slot] = state;
+  const buttons = programs.map((program, index) => {
+    const button = document.createElement("button");
+    const empty = program.rows.length === 0;
+    button.setAttribute("aria-label", `Program ${index + 1}${empty ? ", empty" : ""}`);
+    button.setAttribute("aria-current", index === slot);
+    button.append(empty ? "➕" : drawSmall(program));
+    button.onclick = () => {
+      $("programs").close();
+      openSlot(index);
+    };
+    return button;
+  });
+  $("programs").replaceChildren(...buttons);
+  $("programs").showModal();
+  buttons[slot].focus();
+};
+// A tap beside the slots closes them.
+$("programs").addEventListener("click", (event) => event.target === $("programs") && $("programs").close());
+
+function openSlot(next) {
+  if (next === slot) return;
+  undoOfSlot[slot] = undoSteps;
+  slot = next;
+  state = programs[slot];
+  undoSteps = undoOfSlot[slot];
+  writeSlot(slot);
+  area.scrollTo(0, 0);
+  render();
+}
 
 // ---------- Dragging ----------
 

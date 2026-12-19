@@ -27,7 +27,8 @@ Engine B reports the compiler's message.
 `http://localhost:7030/click.html`: eleven picture blocks that snap together from
 left to right, among them a repeat that stretches around other blocks, and a drawn micro:bit that imitates them. Tapping a block
 opens its choices: picture, sound, seconds, number of rounds, button
-A or B, or tilt direction. A button sends the program
+A or B, or tilt direction. A folder holds six
+programs, saved only in the browser. A button sends the program
 to a real micro:bit over USB. Engine B makes the file for that.
 
 | File | Purpose |
@@ -36,6 +37,7 @@ to a real micro:bit over USB. Engine B makes the file for that.
 | `src/click/blocks.js` | The six blocks and their shapes |
 | `src/click/model.js` | Rules for building scripts, without any drawing |
 | `src/click/microbit.js` | The drawn micro:bit and playing a program |
+| `src/click/programs.js` | Six programs: saving on the device, small pictures |
 | `src/click/sounds.js` | The melodies of the micro:bit |
 | `src/click/send.js` | Making the file and sending it |
 | `src/click/main.js` | Dragging, clicking, choices, bin, undo, saving in the browser |

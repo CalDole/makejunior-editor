@@ -1,0 +1,47 @@
+// The six programs of a child: saving them on this device and drawing them small.
+import { drawBlock, svg } from "./blocks.js";
+import * as model from "./model.js";
+
+const SLOTS = 6;
+const KEY = "makejunior-click-model";
+// The first slot uses the key from the time when there was only one program.
+const keyOf = (slot) => (slot === 0 ? KEY : `${KEY}-${slot + 1}`);
+
+// Storage can be switched off in a browser. The editor then works without it,
+// and the programs last until the page is closed.
+function read(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function write(key, text) {
+  try { localStorage.setItem(key, text); } catch { /* not saved */ }
+}
+
+export const readPrograms = () => Array.from({ length: SLOTS }, (_, slot) => model.load(read(keyOf(slot))));
+export const writeProgram = (slot, state) => write(keyOf(slot), model.save(state));
+
+export function readSlot() {
+  const slot = Number(read(`${KEY}-slot`));
+  return Number.isInteger(slot) && slot >= 0 && slot < SLOTS ? slot : 0;
+}
+export const writeSlot = (slot) => write(`${KEY}-slot`, String(slot));
+
+const EDGE = 16;
+
+// A small picture of all blocks. It never makes few blocks larger than about half size.
+export function drawSmall(state) {
+  const right = Math.max(560, ...state.rows.map((row) => row.x + model.rowWidth(row) + EDGE));
+  const bottom = Math.max(340, ...state.rows.map((row) => row.y + model.rowHeight(row) + EDGE));
+  const picture = svg("svg", {
+    viewBox: `0 0 ${right} ${bottom}`, preserveAspectRatio: "xMinYMin meet", "aria-hidden": true,
+  });
+  for (const row of state.rows) {
+    const loose = !model.isScript(row);
+    for (const { block, x } of model.layout(row)) {
+      const element = drawBlock(block);
+      element.classList.toggle("loose", loose);
+      element.setAttribute("transform", `translate(${row.x + x} ${row.y})`);
+      picture.append(element);
+    }
+  }
+  return picture;
+}
