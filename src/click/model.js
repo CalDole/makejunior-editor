@@ -8,7 +8,7 @@
 // Repeats and forks only go into a lane when `nesting` is allowed.
 
 import {
-  WIDTH, HEIGHT, ARM, blockTypes, blockOfStep, heightOfAll, needsCar as blockNeedsCar, newBlock, stepOf, topOf, widthOf, widthOfAll,
+  WIDTH, HEIGHT, ARM, blockTypes, blockOfStep, heightOfAll, isOfCar, needsCar as blockNeedsCar, newBlock, stepOf, topOf, widthOf, widthOfAll,
 } from "./blocks.js";
 
 const MARGIN = 16;
@@ -226,7 +226,8 @@ export const needsCar = (row) => allBlocks(row).some(blockNeedsCar);
 export function toProgram(state) {
   const scripts = state.rows.filter(isScript);
   return {
-    car: scripts.some(needsCar),
+    car: scripts.some((row) => allBlocks(row).some(isOfCar)),
+    drives: scripts.some(needsCar),
     scripts: scripts.map((row) => {
       const [start, ...steps] = row.blocks.map(stepOf);
       if (!hasEnd(row)) return { start, steps };

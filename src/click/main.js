@@ -112,10 +112,26 @@ const controls = [
   ...Object.entries(microbit.buttons).map(([name, button]) => [button, [`onButton:${name}`, `whileHeld:${name}`, `sensor:Button${name}`]]),
   ...moves.map((button) => [button, button.dataset.events.split(" ")]),
 ];
+// Lets an envelope fly off the micro:bit.
+function flyAway(color) {
+  const letter = document.createElement("div");
+  letter.className = "letter-sent";
+  letter.dataset.message = color;
+  letter.textContent = "✉️";
+  const box = microbit.board.getBoundingClientRect();
+  letter.style.left = `${(box.left + box.right) / 2}px`;
+  letter.style.top = `${(box.top + box.bottom) / 2}px`;
+  document.body.append(letter);
+  const way = [{ transform: "translate(-50%, -50%)" }, { transform: "translate(-50%, -190px) scale(0.6)", opacity: 0 }];
+  letter.animate(way, { duration: 900, easing: "ease-in" }).finished.finally(() => letter.remove());
+}
+
 const fillings = new Map(); // block id -> animation of a block that fills up
 const player = createPlayer(microbit, mat, sensors, {
   // Like a real micro:bit: arrows only when no car is chosen.
   showsArrows: () => !car.model,
+  // As on real ones, this micro:bit does not get its own messages.
+  sent: flyAway,
   waiting(ids, events) {
     for (const [id, element] of drawn) element.classList.toggle("waiting", ids.includes(id));
     mat.view.classList.toggle("wants-wall", events.includes("sensor:Wall"));
@@ -152,7 +168,7 @@ function wiggle(element) {
 
 // Nothing can start: show the blocks that begin a script.
 function showCaps() {
-  for (const button of $("caps").children) wiggle(button);
+  for (const button of $("caps").children) if (!button.hidden) wiggle(button);
 }
 
 $("play").onclick = () => {
@@ -218,7 +234,8 @@ for (const button of moves) {
   button.onclick = () => {
     if (light) return setLight(sensors.light === light ? null : light);
     if (event === "onShake") sensors.shake();
-    microbit.move(event);
+    // A message moves nothing.
+    if (!event.startsWith("onMessage")) microbit.move(event);
     trigger(event);
   };
 }
@@ -319,7 +336,7 @@ $("send").onclick = async () => {
     console.error(error);
     text = error.code === "unsupported"
       ? "This browser cannot send over USB. Use Chrome or Edge."
-      : error.code === "needs-v2" ? "The car blocks need a micro:bit V2. This one is a V1."
+      : error.code === "needs-v2" ? "Driving needs a micro:bit V2. This one is a V1."
       : `Not sent: ${error.message}`;
     showSending("failed", text);
   }

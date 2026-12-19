@@ -30,6 +30,8 @@ const blocks = {
   turnLeft: ["jrCar.turnLeft", number],
   turnRight: ["jrCar.turnRight", number],
   setSpeed: ["jrCar.setSpeed", choice("JrCarSpeed")],
+  onMessage: ["jrCar.onMessage", choice("JrCarColor")],
+  sendMessage: ["jrCar.sendMessage", choice("JrCarColor")],
   motor: ["jrCar.motor", choice("JrCarSwitch")],
   lights: ["jrCar.lights", choice("JrCarSwitch")],
 };
@@ -54,7 +56,7 @@ export function toProject(program) {
     ? { core: "*", "makejunior-car": "github:CalDole/pxt-makejunior-car#v0.1.0" }
     : { core: "*", makejunior: "github:CalDole/pxt-makejunior#v0.1.0" };
   // Without a model the micro:bit shows arrows instead of driving.
-  const setup = program.car && program.model ? `jrCar.start(robot.${program.model})\n` : "";
+  const setup = program.drives && program.model ? `jrCar.start(robot.${program.model})\n` : "";
   const code = setup + program.scripts.map((s) => call(s.start, s.steps, "")).join("");
   return {
     "main.ts": code,
@@ -65,8 +67,9 @@ export function toProject(program) {
       dependencies,
       files: ["main.blocks", "main.ts", "README.md"],
       preferredEditor: "tsprj",
-      // Car programs are too big for a micro:bit V1. The file then holds only a stand-in for it.
-      ...(program.car && { disablesVariants: ["mbdal"] }),
+      // Programs that drive are too big for a micro:bit V1. The file then holds only a stand-in for it.
+      // A remote control, which only sends messages, works on both.
+      ...(program.drives && { disablesVariants: ["mbdal"] }),
     }),
   };
 }

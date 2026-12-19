@@ -31,12 +31,14 @@ export const programs = {
   carNow: {
     name: "Car: drives forward and back right after Run.",
     car: true,
+    drives: true,
     model: "elecfreaksCuteBot",
     scripts: [{ start: ["onStart"], steps: [["wait", 10], ["forward", 5], ["back", 5]] }],
   },
   car: {
     name: "Car: press A on the micro:bit, drives a small square.",
     car: true,
+    drives: true,
     model: "elecfreaksCuteBot",
     scripts: [
       { start: ["onButton", "A"], steps: [["repeat", 4, [["forward", 1], ["turnRight", 1]]]] },

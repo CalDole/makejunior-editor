@@ -51,6 +51,14 @@ aside {
 #moves .round { flex: 0 1 60px; min-width: 0; height: auto; aspect-ratio: 1; align-self: center; font-size: 28px; }
 #moves [hidden] { display: none; }
 #moves [aria-pressed="true"] { outline: 5px solid #1565c0; }
+[data-message="Red"] { background: #ef5350; }
+[data-message="Yellow"] { background: #fdd835; }
+[data-message="Green"] { background: #66bb6a; }
+[data-message="Blue"] { background: #42a5f5; }
+.letter-sent {
+  position: fixed; z-index: 3; width: 64px; height: 64px; border-radius: 50%; pointer-events: none;
+  display: grid; place-items: center; font-size: 34px; line-height: 1; transform: translate(-50%, -50%);
+}
 aside { transition: background 0.3s; }
 [data-light="Dark"] aside { background: #51677a; }
 [data-light="Bright"] aside { background: #fff3b0; }

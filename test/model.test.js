@@ -194,6 +194,18 @@ test("sensors of the car make a car program", () => {
   assert.ok(toProject(model.toProgram(state))["main.ts"].includes("jr.waitUntil(jrCar.sensor(JrCarSensor.LineLeft))"));
 });
 
+test("a remote control needs neither a car nor a V2", () => {
+  const files = (state) => toProject({ ...model.toProgram(state), model: "yahboomTinyBit" });
+  const remote = files(build("button", "sendMessage", "message", "picture"));
+  assert.match(remote["main.ts"], /^jr\.onButton/);
+  assert.match(remote["main.ts"], /jrCar\.sendMessage\(JrCarColor\.Red\)[^]*jrCar\.onMessage\(JrCarColor\.Red, function/);
+  assert.match(remote["pxt.json"], /makejunior-car/);
+  assert.equal(JSON.parse(remote["pxt.json"]).disablesVariants, undefined);
+  const receiver = files(build("message", "forward"));
+  assert.match(receiver["main.ts"], /^jrCar\.start/);
+  assert.ok(JSON.parse(receiver["pxt.json"]).disablesVariants);
+});
+
 test("every choice can be set, saved, loaded and translated", () => {
   for (const [type, { choices = [], cap }] of Object.entries(blockTypes)) {
     for (const { value } of choices) {

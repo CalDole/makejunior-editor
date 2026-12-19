@@ -80,7 +80,7 @@ export function drawMicrobit() {
   };
 }
 
-// view: { showsArrows(), waiting(blockIds, events), running(blockId, on, milliseconds), ended() }
+// view: { showsArrows(), sent(color), waiting(blockIds, events), running(blockId, on, milliseconds), ended() }
 export function createPlayer(microbit, mat, sensors, view) {
   let current = null;
 
@@ -158,6 +158,7 @@ export function createPlayer(microbit, mat, sensors, view) {
       let time = shortestStep();
       if (block.type === "picture") microbit.show(block.value);
       if (block.type === "clear") microbit.show();
+      if (block.type === "sendMessage") view.sent(block.value);
       if (block.type === "lights") mat.lights(block.value === "On");
       if (block.type === "speed") play.power = POWER[block.value];
       if (block.type === "sound") time = playSound(block.value);

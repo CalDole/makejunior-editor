@@ -37,13 +37,20 @@ const sensors = [
 // `level` is the level from which the palette shows a block, 1 if it is missing.
 // `fills` blocks fill up from left to right while they run.
 // `senses` blocks go on when a sensor says yes. Their value is the sensor.
-// `car` blocks and choices need a robot car. `drive` blocks show an arrow on the screen, and one
+// `car` blocks and choices belong to a robot car. Those with `radio` also work without one. `drive` blocks show an arrow on the screen, and one
 // step takes `time` milliseconds at medium speed, as in the extension.
 // `cap` begins a script, `end` closes it, and `lanes` is the number of lanes for other blocks.
 // `label` is only for screen readers, never visible.
 const steps = (from1to) => Array.from({ length: from1to }, (_, i) => ({ value: i + 1, text: String(i + 1), label: String(i + 1) }));
 const carLengths = { car: true, time: 500, color: "#64879d", choices: steps(5) };
 const quarterTurns = { car: true, time: 350, color: "#64879d", choices: steps(4) };
+
+const colors = [
+  { value: "Red", text: "🔴", label: "Red" },
+  { value: "Yellow", text: "🟡", label: "Yellow" },
+  { value: "Green", text: "🟢", label: "Green" },
+  { value: "Blue", text: "🔵", label: "Blue" },
+];
 
 export const blockTypes = {
   start: { name: "onStart", cap: true, color: "#f2b705", icon: "🏁", label: "Start" },
@@ -123,6 +130,11 @@ export const blockTypes = {
       { value: "Fast", text: "🐇", label: "Fast" },
     ],
   },
+  // A message from another micro:bit.
+  message: {
+    name: "onMessage", level: 2, cap: true, car: true, radio: true, color: "#f2b705", icon: "📬", label: "Message",
+    choices: colors,
+  },
   // Drives until it is switched off.
   motor: {
     name: "motor", level: 2, car: true, color: "#64879d", icon: "⚙️", label: "Motor",
@@ -137,6 +149,10 @@ export const blockTypes = {
       { value: "On", text: "▶️", label: "On" },
       { value: "Off", text: "⏹️", label: "Off" },
     ],
+  },
+  sendMessage: {
+    name: "sendMessage", level: 2, car: true, radio: true, color: "#64879d", icon: "✉️", label: "Send message",
+    choices: colors,
   },
 };
 
@@ -170,8 +186,9 @@ export function blockOfStep(step) {
   }
 }
 
-export const needsCar = ({ type, value }) =>
+export const isOfCar = ({ type, value }) =>
   !!(blockTypes[type].car || blockTypes[type].choices?.find((c) => c.value === value).car);
+export const needsCar = (block) => isOfCar(block) && !blockTypes[block.type].radio;
 
 export const labelOf = ({ type, value }) => {
   const { choices, label } = blockTypes[type];

@@ -28,8 +28,8 @@ async function build(files) {
 // Checked before sending, because sending pauses the micro:bit first.
 async function connectFor(program) {
   const version = await connect();
-  if (program.car && version === "V1") {
-    throw Object.assign(new Error("Car programs need a micro:bit V2"), { code: "needs-v2" });
+  if (program.drives && version === "V1") {
+    throw Object.assign(new Error("Programs that drive need a micro:bit V2"), { code: "needs-v2" });
   }
 }
 
