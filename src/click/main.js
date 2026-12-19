@@ -1,7 +1,8 @@
 import { WIDTH, HEIGHT, blockTypes, drawBlock, eventOf, labelOf, newBlock, roomIn, svg } from "./blocks.js";
 import * as model from "./model.js";
 import { createPlayer, drawMicrobit } from "./microbit.js";
-import { drawSmall, readPrograms, readSlot, writeProgram, writeSlot } from "./programs.js";
+import { fromHash, hasProgram, pageFor, toLink } from "./link.js";
+import { drawSmall, onOtherTab, readPrograms, readSlot, writeProgram, writeSlot } from "./programs.js";
 import { sendProgram } from "./send.js";
 import { playSound } from "./sounds.js";
 
@@ -306,7 +307,7 @@ $("undo").onclick = () => {
 
 // ---------- The six programs ----------
 
-$("folder").onclick = () => {
+function openFolder() {
   cancelDrag();
   player.stop();
   closeChoices();
@@ -323,10 +324,12 @@ $("folder").onclick = () => {
     };
     return button;
   });
-  $("programs").replaceChildren(...buttons);
-  $("programs").showModal();
+  $("slots").replaceChildren(...buttons);
+  $("share").disabled = state.rows.length === 0;
+  if (!$("programs").open) $("programs").showModal();
   buttons[slot].focus();
-};
+}
+$("folder").onclick = openFolder;
 // A tap beside the slots closes them.
 $("programs").addEventListener("click", (event) => event.target === $("programs") && $("programs").close());
 
@@ -340,6 +343,77 @@ function openSlot(next) {
   area.scrollTo(0, 0);
   render();
 }
+
+// Another tab has changed a program: take it over, so that this tab does not write an old one.
+onOtherTab((index, program) => {
+  programs[index] = program;
+  undoOfSlot[index] = [];
+  if (index !== slot) return;
+  cancelDrag();
+  player.stop();
+  closeChoices();
+  state = program;
+  undoSteps = undoOfSlot[index];
+  render();
+});
+
+// ---------- Sharing a program as a link ----------
+
+$("share").onclick = async () => {
+  const link = toLink(state, pageFor(location));
+  try {
+    await navigator.clipboard.writeText(link);
+  } catch {
+    prompt("Copy this link:", link);
+    return;
+  }
+  $("share").textContent = "✅";
+  setTimeout(() => ($("share").textContent = "🔗"), 2000);
+};
+
+// The text is for adults and screen readers.
+function showNote(picture, text) {
+  // An open folder covers everything that is not inside it.
+  ($("programs").open ? $("programs") : document.body).append($("note"));
+  $("note").textContent = picture;
+  $("note").title = text;
+  $("note").setAttribute("aria-label", text);
+  $("note").hidden = false;
+  setTimeout(() => ($("note").hidden = true), 6000);
+}
+
+// Puts the program from a link into an empty slot. It never replaces another program.
+function receive() {
+  if (!hasProgram(location.hash)) return;
+  const shared = fromHash(location.hash);
+  if (!shared) return showNote("🔗❌", "This link is damaged.");
+  cancelDrag();
+  player.stop();
+  closeChoices();
+  programs[slot] = state;
+  const text = model.save(shared);
+  let index = programs.findIndex((program) => model.save(program) === text);
+  if (index < 0) {
+    index = programs.findIndex((program) => program.rows.length === 0);
+    if (index < 0) {
+      // The link stays in the address, so that a reload tries again.
+      openFolder();
+      return showNote("🔗📁❗", "All programs are full. Empty one, then reload this page.");
+    }
+    programs[index] = shared;
+    undoOfSlot[index] = [];
+    writeProgram(index, shared);
+    if (index === slot) {
+      state = shared;
+      undoSteps = undoOfSlot[index];
+      render();
+    }
+  }
+  history.replaceState(null, "", location.pathname + location.search);
+  $("programs").close();
+  openSlot(index);
+}
+window.addEventListener("hashchange", receive);
 
 // ---------- Dragging ----------
 
@@ -460,3 +534,4 @@ window.addEventListener("blur", cancelDrag);
 document.addEventListener("keydown", (event) => event.key === "Escape" && cancelDrag());
 
 render();
+receive();

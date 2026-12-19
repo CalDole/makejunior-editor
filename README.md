@@ -23,7 +23,8 @@ npm run dev      # keep this window open
 Eleven picture blocks snap together from left to right. A repeat stretches
 around other blocks. Tapping a block opens its choices, for example another
 picture or button B. A drawn micro:bit imitates the blocks. A folder holds six
-programs, saved only in this browser. One button sends the program to a real
+programs, saved only in this browser. A program can be copied as a link, with all
+its blocks in the part after the `#`. One button sends the program to a real
 micro:bit over USB; engine B makes the file for that.
 
 | File | Purpose |
@@ -33,6 +34,7 @@ micro:bit over USB; engine B makes the file for that.
 | `src/click/model.js` | Rules for building scripts, without any drawing |
 | `src/click/microbit.js` | The drawn micro:bit and playing a program |
 | `src/click/programs.js` | Six programs: saving on the device, small pictures |
+| `src/click/link.js` | A program as a link, and back |
 | `src/click/sounds.js` | The melodies of the micro:bit |
 | `src/click/send.js` | Making the file and sending it |
 | `src/click/main.js` | Dragging, clicking, choices, bin, undo |

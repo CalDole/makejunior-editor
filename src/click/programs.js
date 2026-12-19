@@ -19,6 +19,14 @@ function write(key, text) {
 export const readPrograms = () => Array.from({ length: SLOTS }, (_, slot) => model.load(read(keyOf(slot))));
 export const writeProgram = (slot, state) => write(keyOf(slot), model.save(state));
 
+// Calls back when another tab of this browser has changed a program.
+export function onOtherTab(changed) {
+  window.addEventListener("storage", ({ key, newValue }) => {
+    const slot = Array.from({ length: SLOTS }, (_, i) => keyOf(i)).indexOf(key);
+    if (slot >= 0) changed(slot, model.load(newValue));
+  });
+}
+
 export function readSlot() {
   const slot = Number(read(`${KEY}-slot`));
   return Number.isInteger(slot) && slot >= 0 && slot < SLOTS ? slot : 0;

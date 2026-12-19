@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as model from "../src/click/model.js";
 import { WIDTH, HEIGHT, blockTypes, newBlock, stepOf } from "../src/click/blocks.js";
+import { fromHash, pageFor, toLink } from "../src/click/link.js";
 import { toProject } from "../src/translate.js";
 
 const types = Object.keys(blockTypes);
@@ -109,6 +110,19 @@ test("loops are translated", () => {
   ]);
   const code = toProject(model.toProgram(state))["main.ts"].replace(/\s+/g, " ");
   assert.ok(code.includes("jr.repeatForever(function () { jr.repeat(4, function () { jr.showPicture(JrPicture.Heart) }) jr.wait(10) })"), code);
+});
+
+test("a program survives the way through a link, damaged links do not", () => {
+  const state = build("tilt", "repeat", "picture", "wait", "sound", "forever", "hold", "clear");
+  const link = new URL(toLink(state, "https://example.org/click.html"));
+  assert.equal(model.save(fromHash(link.hash)), model.save(state));
+  assert.match(link.hash, /^#p=[\w-]+$/);
+  const far = { ...state, rows: state.rows.map((r) => ({ ...r, x: 1e300 })) };
+  const bad = ["", "#p=", "#p=%%%", link.hash.slice(0, -9), "#p=" + btoa("[]"), "#p=" + "A".repeat(60_000),
+    new URL(toLink(far, "https://example.org/")).hash, new URL(toLink(model.empty(), "https://example.org/")).hash];
+  for (const hash of bad) assert.equal(fromHash(hash), null, hash.slice(0, 40));
+  assert.match(pageFor({ hostname: "localhost" }), /^https:\/\/caldole/);
+  assert.equal(pageFor({ hostname: "a.b", origin: "https://a.b", pathname: "/c.html" }), "https://a.b/c.html");
 });
 
 test("every choice can be set, saved, loaded and translated", () => {
