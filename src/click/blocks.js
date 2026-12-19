@@ -17,6 +17,7 @@ export const widthOf = (block) => (block.inside ? ARM + roomIn(block) + RIGHT_AR
 
 // `name` and the chosen value are the block in the MakeJunior program format.
 // `choices` are what a child can pick on the block. `value`, or else the first one, is the default.
+// `level` is the level from which the palette shows a block, 1 if it is missing.
 // `fills` blocks fill up from left to right while they run.
 // `cap` begins a script, `end` closes it, and `wraps` stands around other blocks.
 // `label` is only for screen readers, never visible.
@@ -28,12 +29,12 @@ export const blockTypes = {
   },
   // Repeats the script while the button is held down.
   hold: {
-    name: "whileHeld", cap: true, color: "#f2b705", icon: "✊", label: "While held",
+    name: "whileHeld", level: 2, cap: true, color: "#f2b705", icon: "✊", label: "While held",
     choices: ["A", "B"].map((value) => ({ value, text: value, label: value })),
   },
-  shake: { name: "onShake", cap: true, color: "#f2b705", icon: "📳", label: "Shake" },
+  shake: { name: "onShake", level: 2, cap: true, color: "#f2b705", icon: "📳", label: "Shake" },
   tilt: {
-    name: "onTilt", cap: true, color: "#f2b705", icon: "⚖️", label: "Tilt",
+    name: "onTilt", level: 2, cap: true, color: "#f2b705", icon: "⚖️", label: "Tilt",
     choices: [
       { value: "Left", text: "⬅️", label: "Left" },
       { value: "Right", text: "➡️", label: "Right" },

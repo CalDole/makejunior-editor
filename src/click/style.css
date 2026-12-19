@@ -100,6 +100,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 }
 #programs[open] { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 #slots { flex: 1; min-height: 0; width: 100%; display: grid; grid-template: 1fr 1fr / 1fr 1fr 1fr; gap: 20px; }
+#bar { display: flex; gap: 40px; align-items: center; }
+#levels { display: flex; gap: 12px; }
+#levels button { height: 60px; padding: 0 18px; border-radius: 30px; background: #fff; font-size: 26px; opacity: 0.6; }
+#levels button[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 5px #1565c0; }
 #share { width: 60px; height: 60px; font-size: 30px; color: #000; }
 #programs::backdrop { background: #0006; }
 #slots button {

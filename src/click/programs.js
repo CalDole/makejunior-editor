@@ -33,6 +33,13 @@ export function readSlot() {
 }
 export const writeSlot = (slot) => write(`${KEY}-slot`, String(slot));
 
+export const LEVELS = 2;
+export function readLevel() {
+  const level = Number(read(`${KEY}-level`));
+  return Number.isInteger(level) && level >= 1 && level <= LEVELS ? level : 1;
+}
+export const writeLevel = (level) => write(`${KEY}-level`, String(level));
+
 const EDGE = 16;
 
 // A small picture of all blocks. It never makes few blocks larger than about half size.

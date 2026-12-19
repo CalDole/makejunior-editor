@@ -2,7 +2,9 @@ import { WIDTH, HEIGHT, blockTypes, drawBlock, eventOf, labelOf, newBlock, roomI
 import * as model from "./model.js";
 import { createPlayer, drawMicrobit } from "./microbit.js";
 import { fromHash, hasProgram, pageFor, toLink } from "./link.js";
-import { drawSmall, onOtherTab, readPrograms, readSlot, writeProgram, writeSlot } from "./programs.js";
+import {
+  LEVELS, drawSmall, onOtherTab, readLevel, readPrograms, readSlot, writeLevel, writeProgram, writeSlot,
+} from "./programs.js";
 import { sendProgram } from "./send.js";
 import { playSound } from "./sounds.js";
 
@@ -308,6 +310,27 @@ for (const [type, { label, cap, wraps }] of Object.entries(blockTypes)) {
   button.addEventListener("click", (event) => event.detail === 0 && addByClick(type));
   $(cap ? "caps" : "commands").append(button);
 }
+
+// The level only decides which blocks the palette shows. Blocks of a higher level
+// that are already in a program keep working.
+function showLevel(level) {
+  for (const button of $("blocks").querySelectorAll("button")) {
+    button.hidden = (blockTypes[button.dataset.type].level ?? 1) > level;
+  }
+  [...$("levels").children].forEach((star, i) => star.setAttribute("aria-pressed", i + 1 === level));
+}
+for (let level = 1; level <= LEVELS; level++) {
+  const button = document.createElement("button");
+  button.textContent = "⭐".repeat(level);
+  button.title = `Show the blocks up to level ${level}`;
+  button.setAttribute("aria-label", button.title);
+  button.onclick = () => {
+    writeLevel(level);
+    showLevel(level);
+  };
+  $("levels").append(button);
+}
+showLevel(readLevel());
 
 $("undo").onclick = () => {
   player.stop();

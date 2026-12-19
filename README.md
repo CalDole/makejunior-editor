@@ -20,9 +20,10 @@ npm run dev      # keep this window open
 
 ## Editor
 
-Eleven picture blocks snap together from left to right. A repeat stretches
+Picture blocks snap together from left to right. A repeat stretches
 around other blocks. Tapping a block opens its choices, for example another
-picture or button B. A drawn micro:bit imitates the blocks. A folder holds six
+picture or button B. A drawn micro:bit imitates the blocks. Stars in the folder choose
+between 8 blocks and all 11. The folder also holds six
 programs, saved only in this browser. A program can be copied as a link, with all
 its blocks in the part after the `#`. One button sends the program to a real
 micro:bit over USB; engine B makes the file for that.
