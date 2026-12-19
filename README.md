@@ -4,7 +4,9 @@ A picture-block editor for young children and the BBC micro:bit. It uses the
 [MakeJunior](https://github.com/CalDole/pxt-makejunior) extension for MakeCode.
 Work in progress: not yet tried with children or on a real micro:bit.
 
-## Start
+**Try it:** https://caldole.github.io/makejunior-editor/click.html (Chrome or Edge)
+
+## Start on your own computer
 
 Needs [Node.js](https://nodejs.org) (LTS), Chrome or Edge, and an internet connection.
 
