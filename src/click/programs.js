@@ -33,7 +33,7 @@ export function readSlot() {
 }
 export const writeSlot = (slot) => write(`${KEY}-slot`, String(slot));
 
-export const LEVELS = 2;
+export const LEVELS = 3;
 export function readLevel() {
   const level = Number(read(`${KEY}-level`));
   return Number.isInteger(level) && level >= 1 && level <= LEVELS ? level : 1;
@@ -51,10 +51,10 @@ export function drawSmall(state) {
   });
   for (const row of state.rows) {
     const loose = !model.isScript(row);
-    for (const { block, x } of model.layout(row)) {
+    for (const { block, x, y } of model.layout(row)) {
       const element = drawBlock(block);
       element.classList.toggle("loose", loose);
-      element.setAttribute("transform", `translate(${row.x + x} ${row.y})`);
+      element.setAttribute("transform", `translate(${row.x + x} ${row.y + y})`);
       picture.append(element);
     }
   }

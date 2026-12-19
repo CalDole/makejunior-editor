@@ -20,12 +20,13 @@ export const hasProgram = (hash) => hash.startsWith(START);
 // known blocks at sensible places are accepted.
 export function fromHash(hash) {
   if (!hasProgram(hash) || hash.length > LONGEST) return null;
-  let state;
+  const sensible = (n) => n >= 0 && n <= FARTHEST;
   try {
-    state = model.load(atob(hash.slice(START.length).replaceAll("-", "+").replaceAll("_", "/")));
+    const state = model.load(atob(hash.slice(START.length).replaceAll("-", "+").replaceAll("_", "/")));
+    // The width also limits how deep blocks can be nested.
+    const fits = (row) => sensible(row.x) && sensible(row.y) && sensible(model.rowWidth(row));
+    return state.rows.length && state.rows.every(fits) ? state : null;
   } catch {
     return null;
   }
-  const sensible = (n) => n >= 0 && n <= FARTHEST;
-  return state.rows.length && state.rows.every(({ x, y }) => sensible(x) && sensible(y)) ? state : null;
 }

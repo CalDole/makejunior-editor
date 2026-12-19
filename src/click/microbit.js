@@ -85,12 +85,15 @@ export function createPlayer(microbit, sensors, view) {
     let seen = sensors.sees(block.value);
     if (seen) return pause(SHORTEST_STEP);
     watch(play, block.value).then(() => (seen = true));
-    while (!seen && play === current) await runRound(play, block.inside);
+    while (!seen && play === current) await runRound(play, block.lanes[0]);
   }
 
   async function runTimes(play, block) {
-    for (let i = 0; i < block.value && play === current; i++) await runRound(play, block.inside);
+    for (let i = 0; i < block.value && play === current; i++) await runRound(play, block.lanes[0]);
   }
+
+  // The sensor is looked at once, when the script comes to the fork.
+  const runFork = (play, block) => runRound(play, block.lanes[sensors.sees(block.value) ? 0 : 1]);
 
   async function runScript(play, row) {
     const steps = row.blocks.slice(1);
@@ -106,8 +109,8 @@ export function createPlayer(microbit, sensors, view) {
   async function runBlocks(play, blocks) {
     for (const block of blocks) {
       view.running(block.id, true, block.type === "wait" ? block.value * 100 : 0);
-      if (block.inside) {
-        await (block.type === "repeatUntil" ? runUntil : runTimes)(play, block);
+      if (block.lanes) {
+        await { repeat: runTimes, repeatUntil: runUntil, fork: runFork }[block.type](play, block);
         if (play !== current) return;
         view.running(block.id, false);
         continue;

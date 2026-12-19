@@ -2,49 +2,77 @@
 // No drawing here. Every function returns a new state.
 //
 // state: { rows: [{ id, x, y, blocks: [block] }], last: row id or null }
-// block: { id, type, value, inside }. Only a repeat has `inside`, a list of blocks.
+// block: { id, type, value, lanes }. Only repeats and forks have lanes, each a list of blocks.
 // A row that begins with a cap is a script. Any other row is loose and does nothing.
-// An end piece is always the last block of a row. A repeat holds neither caps,
-// end pieces nor other repeats.
+// An end piece is always the last block of a row. A lane holds neither caps nor end pieces.
+// Repeats and forks only go into a lane when `nesting` is allowed.
 
 import {
-  WIDTH, HEIGHT, ARM, BAR, blockTypes, blockOfStep, newBlock, stepOf, widthOf, widthOfAll,
+  WIDTH, HEIGHT, ARM, blockTypes, blockOfStep, heightOfAll, newBlock, stepOf, topOf, widthOf, widthOfAll,
 } from "./blocks.js";
 
 const MARGIN = 16;
 let counter = 0;
 const newId = () => ++counter;
 const withIds = (block) => ({
-  id: newId(), ...block, ...(block.inside && { inside: block.inside.map(withIds) }),
+  id: newId(), ...block, ...(block.lanes && { lanes: block.lanes.map((lane) => lane.map(withIds)) }),
 });
 
 export const empty = () => ({ rows: [], last: null });
 export const isCap = (block) => !!blockTypes[block.type].cap;
 export const isEnd = (block) => !!blockTypes[block.type].end;
-export const isRepeat = (block) => !!blockTypes[block.type].wraps;
-const isPlain = (block) => !isCap(block) && !isEnd(block) && !isRepeat(block);
+export const hasLanes = (block) => !!blockTypes[block.type].lanes;
+const fitsInLane = (block) => !isCap(block) && !isEnd(block);
+const isPlain = (block) => fitsInLane(block) && !hasLanes(block);
 export const isScript = (row) => isCap(row.blocks[0]);
 const hasEnd = (row) => isEnd(row.blocks.at(-1));
 export const newRow = (type, x = 0, y = 0) => ({ id: newId(), x, y, blocks: [withIds(newBlock(type))] });
 
-// All blocks of a row, also those inside a repeat.
-export const allBlocks = (row) => row.blocks.flatMap((b) => [b, ...(b.inside ?? [])]);
+// All blocks of a list, also those in lanes.
+const flat = (blocks) => blocks.flatMap((b) => [b, ...(b.lanes ?? []).flatMap(flat)]);
+export const allBlocks = (row) => flat(row.blocks);
 
 export const rowWidth = (row) => widthOfAll(row.blocks);
-export const rowHeight = (row) => (row.blocks.some(isRepeat) ? HEIGHT + BAR : HEIGHT);
+export const rowHeight = (row) => heightOfAll(row.blocks);
 
-// The distance of every block from the left end of its row.
+// How far every block is from the left end and the top of its row.
 export function layout(row) {
   const places = [];
-  const place = (blocks, x) => {
+  const place = (blocks, x, y) => {
     for (const block of blocks) {
-      places.push({ block, x });
-      if (block.inside) place(block.inside, x + ARM);
+      places.push({ block, x, y });
+      block.lanes?.forEach((lane, i) => place(lane, x + ARM, y + topOf(block, i)));
       x += widthOf(block);
     }
   };
-  place(row.blocks, 0);
+  place(row.blocks, 0, 0);
   return places;
+}
+
+// A list of blocks is a whole row or one lane: { into, lane }, where `into` is
+// the id of the block with that lane, or null for the row.
+function findList(blocks, blockId, into = null, lane = 0) {
+  const index = blocks.findIndex((b) => b.id === blockId);
+  if (index >= 0) return { into, lane, list: blocks, index };
+  for (const block of blocks) {
+    for (const [i, inner] of (block.lanes ?? []).entries()) {
+      const found = findList(inner, blockId, block.id, i);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+// Returns the blocks of a row with one of its lists changed.
+function changeList(blocks, { into, lane }, change) {
+  if (into === null) return change(blocks);
+  return blocks.map((block) => (!block.lanes ? block : {
+    ...block,
+    lanes: block.lanes.map((inner, i) => {
+      if (block.id !== into) return changeList(inner, { into, lane }, change);
+      return i === lane ? change(inner) : inner;
+    }),
+  }));
 }
 
 const overlaps = (a, b) =>
@@ -70,34 +98,27 @@ function settle(state, first) {
 }
 
 // Takes a block and everything to its right out of its row.
-// From inside a repeat it only takes blocks of that repeat along.
+// From inside a lane it only takes blocks of that lane along.
 export function lift(state, blockId) {
   const row = state.rows.find((r) => allBlocks(r).some((b) => b.id === blockId));
-  const repeat = row.blocks.find((b) => b.inside?.some((i) => i.id === blockId));
-  const list = repeat ? repeat.inside : row.blocks;
-  const index = list.findIndex((b) => b.id === blockId);
-  if (!repeat && index === 0) {
+  const { list, index, ...where } = findList(row.blocks, blockId);
+  if (where.into === null && index === 0) {
     return { state: { ...state, rows: state.rows.filter((r) => r !== row) }, row };
   }
-  const left = list.slice(0, index);
-  const rest = {
-    ...row,
-    blocks: repeat ? row.blocks.map((b) => (b === repeat ? { ...b, inside: left } : b)) : left,
-  };
-  const { x } = layout(row).find((p) => p.block.id === blockId);
+  const rest = { ...row, blocks: changeList(row.blocks, where, (blocks) => blocks.slice(0, index)) };
+  const { x, y } = layout(row).find((p) => p.block.id === blockId);
   return {
     state: { ...state, rows: state.rows.map((r) => (r === row ? rest : r)) },
-    row: { id: newId(), x: row.x + x, y: row.y, blocks: list.slice(index) },
+    row: { id: newId(), x: row.x + x, y: row.y + y, blocks: list.slice(index) },
   };
 }
 
 // Where a block is aimed at that should go behind these blocks: a little over the last one.
 const placeAfter = (blocks) =>
-  widthOfAll(blocks) - (blocks.length && isRepeat(blocks.at(-1)) ? 0 : WIDTH / 4);
+  widthOfAll(blocks) - (blocks.length && hasLanes(blocks.at(-1)) ? 0 : WIDTH / 4);
 
-// All places in a row where the dragged row may go: { row, into, index, x }.
-// `into` is the id of a repeat, or null for the row itself.
-function slotsOf(row, dragged) {
+// All places in a row where the dragged row may go: { row, into, lane, index, x, y }.
+function slotsOf(row, dragged, nesting) {
   const slots = [];
   const cap = isScript(dragged);
   const ends = hasEnd(dragged);
@@ -114,29 +135,29 @@ function slotsOf(row, dragged) {
     // Dropped behind the end piece: goes in front of it.
     if (!ends && hasEnd(row) && last > 0) slots.push({ index: last, x: row.x + rowWidth(row) });
   }
-  if (dragged.blocks.every(isPlain)) {
-    for (const { block, x } of layout(row)) {
-      if (!block.inside) continue;
-      for (let index = 0; index <= block.inside.length; index++) {
-        // The last place reaches as far as the right arm, to tell it from the place behind.
-        const before = block.inside.slice(0, index);
-        const place = index && index === block.inside.length ? widthOfAll(before) : placeAfter(before);
-        slots.push({ into: block.id, index, x: row.x + x + ARM + place });
+  if (dragged.blocks.every(nesting ? fitsInLane : isPlain)) {
+    for (const { block, x, y } of layout(row)) {
+      for (const [lane, blocks] of (block.lanes ?? []).entries()) {
+        for (let index = 0; index <= blocks.length; index++) {
+          // The last place reaches as far as the right arm, to tell it from the place behind.
+          const before = blocks.slice(0, index);
+          const place = index && index === blocks.length ? widthOfAll(before) : placeAfter(before);
+          slots.push({ into: block.id, lane, index, x: row.x + x + ARM + place, y: row.y + y + topOf(block, lane) });
+        }
       }
     }
   }
-  return slots.map((slot) => ({ row: row.id, into: null, ...slot }));
+  return slots.map((slot) => ({ row: row.id, into: null, lane: 0, y: row.y, ...slot }));
 }
 
 // Finds the place where a dragged row would snap in, or null.
-export function findSlot(state, dragged) {
+export function findSlot(state, dragged, nesting = false) {
   let best = null;
   for (const row of state.rows) {
-    const dy = Math.abs(dragged.y - row.y);
-    if (dy > HEIGHT * 0.7) continue;
-    for (const { x, ...slot } of slotsOf(row, dragged)) {
+    for (const { x, y, ...slot } of slotsOf(row, dragged, nesting)) {
       const dx = Math.abs(dragged.x - x);
-      if (dx > WIDTH * 0.75) continue;
+      const dy = Math.abs(dragged.y - y);
+      if (dx > WIDTH * 0.75 || dy > HEIGHT * 0.7) continue;
       const distance = Math.hypot(dx, dy);
       if (!best || distance < best.distance) best = { ...slot, distance };
     }
@@ -144,22 +165,19 @@ export function findSlot(state, dragged) {
   return best;
 }
 
-function insert(state, dragged, { row: rowId, into = null, index }) {
+function insert(state, dragged, { row: rowId, into = null, lane = 0, index }) {
   const put = (list) => [...list.slice(0, index), ...dragged.blocks, ...list.slice(index)];
   const rows = state.rows.map((row) => {
     if (row.id !== rowId) return row;
-    if (into !== null) {
-      return { ...row, blocks: row.blocks.map((b) => (b.id === into ? { ...b, inside: put(b.inside) } : b)) };
-    }
-    const shift = index === 0 ? rowWidth(dragged) : 0;
-    return { ...row, x: Math.max(MARGIN, row.x - shift), blocks: put(row.blocks) };
+    const shift = into === null && index === 0 ? rowWidth(dragged) : 0;
+    return { ...row, x: Math.max(MARGIN, row.x - shift), blocks: changeList(row.blocks, { into, lane }, put) };
   });
   return settle({ rows, last: rowId }, rowId);
 }
 
 // Puts a dragged row down: into a matching row, or on a free spot.
-export function drop(state, dragged) {
-  const slot = findSlot(state, dragged);
+export function drop(state, dragged, nesting = false) {
+  const slot = findSlot(state, dragged, nesting);
   if (slot) return insert(state, dragged, slot);
   const row = { ...dragged, x: Math.max(MARGIN, dragged.x), y: Math.max(MARGIN, dragged.y) };
   // The dropped row makes room for the others, not the other way round.
@@ -178,12 +196,11 @@ export function add(state, type) {
   const row = lastRow(state);
   if (row && !isCap(block)) {
     if (isEnd(block) && hasEnd(row)) return state;
-    // New blocks go in front of the end piece, and an empty repeat is filled first.
+    // New blocks go in front of the end piece, and empty lanes are filled first.
     const index = row.blocks.length - (hasEnd(row) ? 1 : 0);
     const before = row.blocks[index - 1];
-    if (before?.inside?.length === 0 && isPlain(block)) {
-      return insert(state, dragged, { row: row.id, into: before.id, index: 0 });
-    }
+    const lane = isPlain(block) ? before?.lanes?.findIndex((blocks) => !blocks.length) ?? -1 : -1;
+    if (lane >= 0) return insert(state, dragged, { row: row.id, into: before.id, lane, index: 0 });
     return insert(state, dragged, { row: row.id, index });
   }
   if (row && !isScript(row)) return insert(state, dragged, { row: row.id, index: 0 });
@@ -197,7 +214,7 @@ export function setValue(state, blockId, value) {
   const set = (b) => ({
     ...b,
     ...(b.id === blockId && { value }),
-    ...(b.inside && { inside: b.inside.map(set) }),
+    ...(b.lanes && { lanes: b.lanes.map((lane) => lane.map(set)) }),
   });
   return { ...state, rows: state.rows.map((row) => ({ ...row, blocks: row.blocks.map(set) })) };
 }
@@ -222,6 +239,9 @@ export const save = (state) =>
     rows: state.rows.map(({ x, y, blocks }) => ({ x, y, steps: blocks.map(stepOf) })),
   });
 
+const validInLane = (block) =>
+  !!block && fitsInLane(block) && (block.lanes ?? []).flat().every(validInLane);
+
 // Returns an empty area when the text is missing, damaged or from another version.
 export function load(text) {
   try {
@@ -234,7 +254,7 @@ export function load(text) {
         blocks.every(
           (block, i) =>
             block && (i === 0 || !isCap(block)) && (i === blocks.length - 1 || !isEnd(block)) &&
-            (block.inside ?? []).every((b) => b && isPlain(b))
+            (block.lanes ?? []).flat().every(validInLane)
         );
       if (!valid) throw new Error("Unknown blocks");
       return { id: newId(), x, y, blocks: blocks.map(withIds) };

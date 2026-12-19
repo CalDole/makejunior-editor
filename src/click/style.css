@@ -72,12 +72,13 @@ aside { transition: background 0.3s; }
 .block text { text-anchor: middle; dominant-baseline: central; }
 .block .icon { font-size: 36px; }
 .block .value { font-size: 22px; font-weight: 700; fill: #1b1b1b; }
+.block .cross { stroke: #d32f2f; stroke-width: 4; stroke-linecap: round; }
 #rows .block { cursor: grab; touch-action: none; transition: transform 0.13s; }
 #rows .block:focus:not(:focus-visible) { outline: none; }
 #rows .loose { opacity: 0.45; }
 #rows .ghost { opacity: 1; transition: none; pointer-events: none; }
 #rows .ghost .shape { fill: #fff; stroke: #1565c0; stroke-width: 4; stroke-dasharray: 8 6; }
-#rows .ghost text { display: none; }
+#rows .ghost text, #rows .ghost .cross { display: none; }
 #rows .running .shape, #rows .waiting .shape { stroke: #1565c0; stroke-width: 6; }
 .block .more { display: none; fill: #fffd; }
 #rows .more { display: block; }

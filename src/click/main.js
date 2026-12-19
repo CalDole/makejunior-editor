@@ -1,4 +1,6 @@
-import { WIDTH, HEIGHT, blockTypes, drawBlock, eventOf, labelOf, newBlock, roomIn, svg } from "./blocks.js";
+import {
+  WIDTH, HEIGHT, PALETTE_HEIGHT, blockTypes, drawBlock, eventOf, labelOf, newBlock, sizeOf, svg,
+} from "./blocks.js";
 import * as model from "./model.js";
 import { createPlayer, drawMicrobit } from "./microbit.js";
 import { fromHash, hasProgram, pageFor, toLink } from "./link.js";
@@ -32,7 +34,7 @@ function render(shown = state, ghosts = new Set()) {
   let bottom = 0;
   for (const row of shown.rows) {
     const loose = !model.isScript(row);
-    for (const { block, x } of model.layout(row)) {
+    for (const { block, x, y } of model.layout(row)) {
       seen.add(block.id);
       let element = drawn.get(block.id);
       if (!element) {
@@ -47,13 +49,13 @@ function render(shown = state, ghosts = new Set()) {
         rowsView.append(element);
       }
       const label = labelOf(block);
-      const look = `${label} ${roomIn(block)}`;
+      const look = `${label} ${sizeOf(block)}`;
       if (element.dataset.look !== look) {
         element.dataset.look = look;
         element.setAttribute("aria-label", label);
         element.replaceChildren(...drawBlock(block).children);
       }
-      element.style.transform = `translate(${row.x + x}px, ${row.y}px)`;
+      element.style.transform = `translate(${row.x + x}px, ${row.y + y}px)`;
       element.classList.toggle("loose", loose);
       element.classList.toggle("ghost", ghosts.has(block.id));
     }
@@ -241,13 +243,13 @@ function openChoices(blockId) {
   const row = $("choices");
   row.replaceChildren(...buttons);
   row.hidden = false;
-  // Above the block, or below it when there is no room. Never outside the window.
+  // Above the block, or below its arrow when there is no room. Never outside the window.
   const box = drawn.get(blockId).querySelector(".shape").getBoundingClientRect();
   const arrow = drawn.get(blockId).querySelector(".more").getBoundingClientRect();
   const left = (arrow.left + arrow.right - row.offsetWidth) / 2;
   const above = box.top - row.offsetHeight - 10;
   row.style.left = `${Math.max(8, Math.min(left, innerWidth - row.offsetWidth - 8))}px`;
-  row.style.top = `${above < 8 ? box.bottom + 10 : above}px`;
+  row.style.top = `${above < 8 ? arrow.bottom + 14 : above}px`;
 }
 
 document.addEventListener("pointerdown", (event) => {
@@ -323,14 +325,13 @@ function addByClick(type) {
 }
 
 // Blocks that begin a script stand in a row of their own above the others.
-for (const [type, { label, cap, wraps }] of Object.entries(blockTypes)) {
+for (const [type, { label, cap, lanes }] of Object.entries(blockTypes)) {
   const button = document.createElement("button");
   button.dataset.type = type;
   button.setAttribute("aria-label", label);
-  const width = wraps ? 174 : 106;
-  const picture = svg("svg", { viewBox: `-2 -2 ${width} ${wraps ? 106 : 84}` });
-  // In the palette a repeat is narrower, to save space.
-  picture.append(drawBlock(newBlock(type), 30));
+  const width = lanes ? 160 : 106;
+  const picture = svg("svg", { viewBox: `-2 -2 ${width} ${(lanes ? PALETTE_HEIGHT : HEIGHT) + 4}` });
+  picture.append(drawBlock(newBlock(type), true));
   button.style.flexBasis = `${(width - 4) * PALETTE_SCALE}px`;
   button.append(picture);
   // Mouse and touch are handled below. This is for the keyboard.
@@ -340,7 +341,11 @@ for (const [type, { label, cap, wraps }] of Object.entries(blockTypes)) {
 
 // The level only decides which blocks the palette shows. Blocks of a higher level
 // that are already in a program keep working.
+let shownLevel = readLevel();
+// Only the highest level lets repeats and forks go into each other.
+const nesting = () => shownLevel === LEVELS;
 function showLevel(level) {
+  shownLevel = level;
   for (const button of $("blocks").querySelectorAll("button")) {
     button.hidden = (blockTypes[button.dataset.type].level ?? 1) > level;
   }
@@ -357,7 +362,7 @@ for (let level = 1; level <= LEVELS; level++) {
   };
   $("levels").append(button);
 }
-showLevel(readLevel());
+showLevel(shownLevel);
 
 $("undo").onclick = () => {
   player.stop();
@@ -525,9 +530,9 @@ function beginDrag() {
     drag.rest = state;
     drag.row = model.newRow(drag.type);
   }
-  for (const { block, x } of model.layout(drag.row)) {
+  for (const { block, x, y } of model.layout(drag.row)) {
     const element = drawBlock(block);
-    element.style.transform = `translate(${x}px, 0)`;
+    element.style.transform = `translate(${x}px, ${y}px)`;
     $("dragged").append(element);
   }
   document.body.classList.add("dragging");
@@ -553,8 +558,8 @@ function moveDrag(event) {
   Object.assign(drag.row, toArea(left, top));
   const place = target(event);
   $("bin").classList.toggle("open", place === "bin");
-  const snaps = place === "area" && model.findSlot(drag.rest, drag.row);
-  if (snaps) render(model.drop(drag.rest, drag.row), new Set(model.allBlocks(drag.row).map((b) => b.id)));
+  const snaps = place === "area" && model.findSlot(drag.rest, drag.row, nesting());
+  if (snaps) render(model.drop(drag.rest, drag.row, nesting()), new Set(model.allBlocks(drag.row).map((b) => b.id)));
   else render(drag.rest);
 }
 
@@ -581,7 +586,7 @@ document.addEventListener("pointerup", (event) => {
   const { rest, row } = drag;
   const place = target(event);
   endDrag();
-  if (place === "area") change(model.drop(rest, row));
+  if (place === "area") change(model.drop(rest, row, nesting()));
   else if (place === "bin") change(rest);
   else render(); // dropped elsewhere: everything stays as it was
 });

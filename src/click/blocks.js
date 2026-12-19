@@ -4,16 +4,21 @@
 export const WIDTH = 88;
 export const HEIGHT = 80;
 
-// A repeat stands around other blocks: an arm on the left with the number,
-// a bar below them and a narrow arm on the right.
+// A repeat or a fork stands around other blocks: an arm on the left with the choice,
+// a narrow arm on the right, and between them one or two lanes with a bar below each.
 export const ARM = WIDTH;
 export const BAR = 22;
 const RIGHT_ARM = 40;
 
-export const widthOfAll = (blocks) => blocks.reduce((sum, block) => sum + widthOf(block), 0);
-// An empty repeat has room for one block.
-export const roomIn = (block) => Math.max(WIDTH, widthOfAll(block.inside ?? []));
-export const widthOf = (block) => (block.inside ? ARM + roomIn(block) + RIGHT_ARM : WIDTH);
+const sum = (numbers) => numbers.reduce((a, b) => a + b, 0);
+export const widthOfAll = (blocks) => sum(blocks.map(widthOf));
+export const heightOfAll = (blocks) => Math.max(HEIGHT, ...blocks.map(heightOf));
+// An empty lane has room for one block.
+const roomIn = (block) => Math.max(WIDTH, ...block.lanes.map(widthOfAll));
+export const widthOf = (block) => (block.lanes ? ARM + roomIn(block) + RIGHT_ARM : WIDTH);
+export const heightOf = (block) => (block.lanes ? topOf(block, block.lanes.length) : HEIGHT);
+// How far a lane is below the top of its block.
+export const topOf = (block, lane) => sum(block.lanes.slice(0, lane).map((l) => heightOfAll(l) + BAR));
 
 const sensors = [
   { value: "Dark", text: "🌙", label: "Dark" },
@@ -28,7 +33,7 @@ const sensors = [
 // `level` is the level from which the palette shows a block, 1 if it is missing.
 // `fills` blocks fill up from left to right while they run.
 // `senses` blocks go on when a sensor says yes. Their value is the sensor.
-// `cap` begins a script, `end` closes it, and `wraps` stands around other blocks.
+// `cap` begins a script, `end` closes it, and `lanes` is the number of lanes for other blocks.
 // `label` is only for screen readers, never visible.
 export const blockTypes = {
   start: { name: "onStart", cap: true, color: "#f2b705", icon: "🏁", label: "Start" },
@@ -81,43 +86,49 @@ export const blockTypes = {
     choices: sensors,
   },
   repeat: {
-    name: "repeat", value: 4, wraps: true, color: "#e57399", icon: "🔁", label: "Repeat",
+    name: "repeat", value: 4, lanes: 1, color: "#e57399", icon: "🔁", label: "Repeat",
     choices: [2, 3, 4, 5, 10].map((value) => ({ value, text: String(value), label: String(value) })),
   },
   repeatUntil: {
-    name: "repeatUntil", value: "Shaken", level: 2, senses: true, wraps: true, color: "#e57399", icon: "🔁",
+    name: "repeatUntil", value: "Shaken", level: 2, senses: true, lanes: 1, color: "#e57399", icon: "🔁",
     label: "Repeat until", choices: sensors,
+  },
+  // Runs the upper lane when the sensor says yes, otherwise the lower one.
+  // It begins with dark: shaking is hardly ever just happening when the fork looks.
+  fork: {
+    name: "fork", level: 3, senses: true, lanes: 2, color: "#3fa9a4", icon: "🔀", label: "Fork", choices: sensors,
   },
   // Repeats everything that stands before it.
   forever: { name: "repeatForever", end: true, color: "#e57399", icon: "♾️", label: "Repeat forever" },
 };
 
-// A block is { type, value, inside }. The value is missing when there is nothing to choose,
-// and only a repeat has a list of blocks inside.
+// A block is { type, value, lanes }. The value is missing when there is nothing to choose,
+// and only repeats and forks have lanes, a list of blocks each.
 export const newBlock = (type) => {
-  const { choices, value, wraps } = blockTypes[type];
-  return { type, value: value ?? choices?.[0].value, ...(wraps && { inside: [] }) };
+  const { choices, value, lanes } = blockTypes[type];
+  return {
+    type, value: value ?? choices?.[0].value,
+    ...(lanes && { lanes: Array.from({ length: lanes }, () => []) }),
+  };
 };
 
-export function stepOf({ type, value, inside }) {
-  const step = [blockTypes[type].name];
-  if (value !== undefined) step.push(value);
-  if (inside) step.push(inside.map(stepOf));
-  return step;
-}
+const headOf = ({ type, value }) => [blockTypes[type].name, ...(value === undefined ? [] : [value])];
+export const stepOf = (block) => [...headOf(block), ...(block.lanes ?? []).map((lane) => lane.map(stepOf))];
 
 // Names what a start cap waits for, for example "onButton:A" or "onShake".
 export const eventOf = (cap) => stepOf(cap).join(":");
 
 // Returns undefined for a step that no block can show.
 export function blockOfStep(step) {
-  const inside = Array.isArray(step[2]) && { inside: step[2].map(blockOfStep) };
+  const head = JSON.stringify(step.slice(0, 2));
+  const lanes = step.slice(2).map((lane) => lane.map(blockOfStep));
   for (const type of Object.keys(blockTypes)) {
     const { choices } = blockTypes[type];
-    const blocks = choices ? choices.map(({ value }) => ({ ...newBlock(type), value })) : [newBlock(type)];
-    const empty = JSON.stringify(inside ? [step[0], step[1], []] : step);
-    const match = blocks.find((block) => JSON.stringify(stepOf(block)) === empty);
-    if (match) return { ...match, ...inside };
+    const block = newBlock(type);
+    if ((block.lanes?.length ?? 0) !== lanes.length) continue;
+    const blocks = choices ? choices.map(({ value }) => ({ ...block, value })) : [block];
+    const match = blocks.find((b) => JSON.stringify(headOf(b)) === head);
+    if (match) return { ...match, ...(lanes.length && { lanes }) };
   }
 }
 
@@ -142,27 +153,56 @@ export function svg(name, attributes = {}, ...children) {
 // A command with a round right edge, so nothing fits behind it.
 const END = `M0 0 H50 A38 40 0 0 1 50 80 H0 V54 h5 q7 0 7 -7 v-14 q0 -7 -7 -7 h-5 Z`;
 
-function repeatShape(room) {
+// The first lane is open at the top, the others are holes.
+function laneShape(room, heights) {
   const tab = "v26 h5 q7 0 7 7 v14 q0 7 -7 7 h-5";
-  const notch = "V54 h5 q7 0 7 -7 v-14 q0 -7 -7 -7 h-5 V0";
+  const notch = "h5 q7 0 7 -7 v-14 q0 -7 -7 -7 h-5";
   const inner = ARM + room;
-  return `M0 0 H${ARM} ${tab} V${HEIGHT} H${inner} ${notch} H${inner + RIGHT_ARM} ${tab} V${HEIGHT + BAR} H0 ${notch} Z`;
+  let top = 0;
+  const edges = heights.map((height) => {
+    const full = height >= HEIGHT; // too low for tab and notch in the palette
+    const edge = `${full ? tab : ""} V${top + height} H${inner} ${full ? `V${top + 54} ${notch}` : ""} V${top}`;
+    const start = `M${ARM} ${top}`;
+    top += height + BAR;
+    return { edge, start };
+  });
+  const holes = edges.slice(1).map(({ start, edge }) => `${start} ${edge} Z`).join(" ");
+  return `M0 0 H${ARM} ${edges[0].edge} H${inner + RIGHT_ARM} ${tab} V${top} H0 V54 ${notch} Z ${holes}`;
 }
 
-// `room` is the space inside a repeat.
-export function drawBlock(block, room = roomIn(block)) {
-  const { type, value } = block;
-  const { cap, end, wraps, fills, color, choices } = blockTypes[type];
+// The other lane of a fork shows the sensor crossed out.
+const crossedOut = (text, x, y, size) => [
+  svg("text", { class: size, x, y }, text),
+  svg("path", { class: "cross", d: `M${x - 24} ${y + 15} L${x + 24} ${y - 15}` }),
+];
+
+// What changes the look of a block besides its choice.
+export const sizeOf = (block) => (block.lanes ? [roomIn(block), ...block.lanes.map(heightOfAll)].join(" ") : "");
+
+// The height of every block with lanes in the palette.
+export const PALETTE_HEIGHT = HEIGHT + BAR;
+const PALETTE_ROOM = 16;
+
+// In the `palette` a block with lanes is smaller, to save space.
+export function drawBlock(block, palette = false) {
+  const { type, value, lanes } = block;
+  const { cap, end, fills, color, choices } = blockTypes[type];
   const { icon, text } = { ...blockTypes[type], ...choices?.find((c) => c.value === value) };
-  const shape = cap ? CAP : end ? END : wraps ? repeatShape(room) : COMMAND;
+  const shape = cap ? CAP : end ? END : !lanes ? COMMAND : palette
+    ? laneShape(PALETTE_ROOM, lanes.map(() => PALETTE_HEIGHT / lanes.length - BAR))
+    : laneShape(roomIn(block), lanes.map(heightOfAll));
   const middle = cap || end ? 48 : 50;
   const g = svg("g", { class: "block" });
-  g.append(svg("path", { class: "shape", d: shape, fill: color }));
+  g.append(svg("path", { class: "shape", d: shape, fill: color, "fill-rule": "evenodd" }));
   if (fills) g.append(svg("path", { class: "filling", d: shape }));
   g.append(
     svg("text", { class: "icon", x: middle, y: text ? (choices ? 27 : 32) : choices ? 37 : 41 }, icon)
   );
   if (text) g.append(svg("text", { class: "value", x: middle, y: choices ? 56 : 64 }, text));
+  if (lanes?.length === 2) {
+    const place = palette ? [85, "value"] : [topOf(block, 1) + HEIGHT / 2, "icon"];
+    g.append(...crossedOut(text, middle, ...place));
+  }
   // A small arrow shows that the block can be tapped to choose something else.
   if (choices) g.append(svg("path", { class: "more", d: `M${middle - 7} 69 h14 l-7 7 Z` }));
   return g;

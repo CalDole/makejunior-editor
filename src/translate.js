@@ -21,6 +21,8 @@ const blocks = {
   repeatForever: ["jr.repeatForever"],
   waitUntil: ["jr.waitUntil", sensor],
   repeatUntil: ["jr.repeatUntil", sensor],
+  fork: ["jr.fork", sensor],
+  forkOther: ["jr.forkOther"],
   forward: ["jrCar.forward", number],
   back: ["jrCar.back", number],
   turnRight: ["jrCar.turnRight", number],
@@ -34,7 +36,12 @@ function call([block, parameter], body, indent) {
   return `${indent}${name}(${args.join(", ")})\n`;
 }
 
-const steps = (list, indent) => list.map((s) => call(s, s[2], indent)).join("");
+// A fork is two blocks of the extension, one for each lane.
+const step = (s, indent) =>
+  s[0] === "fork"
+    ? call(s, s[2], indent) + call(["forkOther"], s[3], indent)
+    : call(s, s[2], indent);
+const steps = (list, indent) => list.map((s) => step(s, indent)).join("");
 
 export function toProject(program) {
   const dependencies = program.car

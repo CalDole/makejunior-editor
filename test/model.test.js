@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as model from "../src/click/model.js";
-import { WIDTH, HEIGHT, blockTypes, newBlock, stepOf } from "../src/click/blocks.js";
+import { WIDTH, HEIGHT, BAR, blockTypes, newBlock, stepOf } from "../src/click/blocks.js";
 import { fromHash, pageFor, toLink } from "../src/click/link.js";
 import { toProject } from "../src/translate.js";
 
 const types = Object.keys(blockTypes);
 const build = (...list) => list.reduce(model.add, model.empty());
-const name = (b) => (b.inside ? `${b.type}(${b.inside.map(name).join(" ")})` : b.type);
+const name = (b) => (b.lanes ? `${b.type}(${b.lanes.map((lane) => lane.map(name).join(" ")).join(" | ")})` : b.type);
 const names = (state) => state.rows.map((r) => r.blocks.map(name).join(" "));
 const countOf = (state) => state.rows.flatMap(model.allBlocks).length;
 const at = (type, x, y) => model.newRow(type, x, y);
@@ -20,8 +20,8 @@ function check(state, count) {
     assert.ok(row.blocks.length > 0 && row.x >= 0 && row.y >= 0);
     assert.ok(row.blocks.slice(1).every((b) => !model.isCap(b)), "caps only in front");
     assert.ok(row.blocks.slice(0, -1).every((b) => !model.isEnd(b)), "end piece only at the end");
-    for (const b of row.blocks.flatMap((r) => r.inside ?? [])) {
-      assert.ok(!model.isCap(b) && !model.isEnd(b) && !model.isRepeat(b), "only commands in a repeat");
+    for (const b of model.allBlocks(row).flatMap((r) => r.lanes ?? []).flat()) {
+      assert.ok(!model.isCap(b) && !model.isEnd(b), "neither caps nor end pieces in a lane");
     }
     for (const other of state.rows) {
       if (other === row) continue;
@@ -67,7 +67,11 @@ test("damaged storage gives an empty area", () => {
     '{"version":1,"rows":[{"x":0,"y":0,"steps":[["repeatForever"],["clear"]]}]}',
     '{"version":1,"rows":[{"x":0,"y":0,"steps":[["repeat",4]]}]}',
     '{"version":1,"rows":[{"x":0,"y":0,"steps":[["clear",[]]]}]}',
-    '{"version":1,"rows":[{"x":0,"y":0,"steps":[["repeat",4,[["repeat",4,[]]]]]}]}'];
+    '{"version":1,"rows":[{"x":0,"y":0,"steps":[["fork","Dark",[]]]}]}',
+    '{"version":1,"rows":[{"x":0,"y":0,"steps":[["fork","Dark",[],null]]}]}',
+    '{"version":1,"rows":[{"x":0,"y":0,"steps":[["repeat",4,[],[]]]}]}',
+    '{"version":1,"rows":[{"x":0,"y":0,"steps":[["repeat",4,[["fork","Dark",[],[["onStart"]]]]]]}]}',
+    '{"version":1,"rows":[{"x":0,"y":0,"steps":[["repeat",4,[["repeat",4,[["format","C"]]]]]]}]}'];
   for (const text of bad) assert.deepEqual(model.load(text), model.empty(), String(text));
 });
 
@@ -86,7 +90,7 @@ test("an end piece stays last, and a script has only one", () => {
   assert.equal(model.findSlot(build("start", "repeat"), at("forever", x + WIDTH, y)), null);
 });
 
-test("blocks go into a repeat and out again, a repeat does not go into a repeat", () => {
+test("blocks go into a repeat and out again, a repeat goes into a repeat only with nesting", () => {
   let state = build("start", "repeat");
   const { x, y } = state.rows[0];
   const inside = x + 2 * WIDTH;
@@ -95,9 +99,10 @@ test("blocks go into a repeat and out again, a repeat does not go into a repeat"
   state = model.drop(state, at("clear", inside, y));
   assert.deepEqual(names(state), ["start repeat(clear picture wait)"]);
   assert.equal(model.findSlot(state, at("repeat", inside + WIDTH, y)), null);
+  assert.deepEqual(names(model.drop(state, at("repeat", inside + WIDTH, y), true)), ["start repeat(clear repeat() picture wait)"]);
   const behind = model.drop(state, at("sound", x + model.rowWidth(state.rows[0]), y));
   assert.deepEqual(names(behind), ["start repeat(clear picture wait) sound"]);
-  const { state: rest, row } = model.lift(behind, behind.rows[0].blocks[1].inside[1].id);
+  const { state: rest, row } = model.lift(behind, behind.rows[0].blocks[1].lanes[0][1].id);
   assert.deepEqual(names(rest), ["start repeat(clear) sound"]);
   assert.deepEqual(row.blocks.map(name), ["picture", "wait"]);
   assert.equal(row.x, inside + WIDTH);
@@ -134,6 +139,41 @@ test("sensors are translated, and repeat until holds no other repeat", () => {
   assert.equal(model.findSlot(state, at("repeat", x + 3 * WIDTH, y))?.into ?? null, null);
 });
 
+test("click fills both lanes of a fork, then goes on behind it", () => {
+  const state = build("start", "fork", "picture", "sound", "wait", "forever");
+  assert.deepEqual(names(state), ["start fork(picture | sound) wait forever"]);
+  const code = toProject(model.toProgram(state))["main.ts"].replace(/\s+/g, " ");
+  assert.ok(code.includes("jr.fork(jr.sensor(JrSensor.Dark), function () { jr.showPicture(JrPicture.Heart) }) jr.forkOther(function () { jr.playSound(JrSound.Bell) }) jr.wait(10)"), code);
+  assert.deepEqual(names(build("start", "fork", "repeat")), ["start fork( | ) repeat()"], "a click never nests");
+});
+
+test("the lanes of a fork lie below each other, and nested blocks make them higher", () => {
+  let state = build("start", "fork", "button");
+  const { x, y } = state.rows[0];
+  const lane = x + 2 * WIDTH;
+  const step = HEIGHT + BAR;
+  state = model.drop(state, at("picture", lane, y));
+  state = model.drop(state, at("clear", lane, y + step));
+  assert.deepEqual(names(state), ["start fork(picture | clear)", "button"]);
+  const low = model.drop(state, at("repeat", lane + WIDTH, y), true);
+  assert.deepEqual(names(low), ["start fork(picture repeat() | clear)", "button"]);
+  assert.equal(model.rowHeight(low.rows[0]), 2 * step + BAR);
+  assert.ok(low.rows[1].y >= low.rows[0].y + model.rowHeight(low.rows[0]), "the row below makes room");
+  const deep = model.drop(low, at("sound", lane + 2 * WIDTH, y));
+  assert.deepEqual(names(deep)[0], "start fork(picture repeat(sound) | clear)", "also without nesting");
+  const { state: rest, row } = model.lift(deep, deep.rows[0].blocks[1].lanes[1][0].id);
+  assert.deepEqual([row.x, row.y], [lane, y + step + BAR]);
+  assert.deepEqual(names(rest)[0], "start fork(picture repeat(sound) | )");
+  assert.deepEqual(model.toProgram(model.load(model.save(deep))), model.toProgram(deep));
+});
+
+test("endlessly nested links are refused without a crash", () => {
+  for (const depth of [200, 1500, 2400]) {
+    const steps = '["repeat",4,['.repeat(depth) + "]]".repeat(depth);
+    assert.equal(fromHash("#p=" + btoa(`{"version":1,"rows":[{"x":0,"y":0,"steps":[${steps}]}]}`)), null, String(depth));
+  }
+});
+
 test("every choice can be set, saved, loaded and translated", () => {
   for (const [type, { choices = [], cap }] of Object.entries(blockTypes)) {
     for (const { value } of choices) {
@@ -159,7 +199,10 @@ test("5000 random moves keep every rule", () => {
   const random = (n) => (seed = (seed * 48271) % 2147483647) % n;
   let state = model.empty();
   let count = 0;
+  let deepest = 0;
+  const depthOf = (b) => (b.lanes ? 1 + Math.max(0, ...b.lanes.flat().map(depthOf)) : 0);
   for (let i = 0; i < 5000; i++) {
+    const nesting = i > 1500;
     const all = state.rows.flatMap(model.allBlocks);
     const move = random(10);
     if (all.length) {
@@ -172,7 +215,7 @@ test("5000 random moves keep every rule", () => {
       state = model.add(state, types[random(types.length)]);
       if (state !== before) count++;
     } else if (move < 5 && count < 40) {
-      state = model.drop(state, at(types[random(types.length)], random(1200) - 50, random(900) - 50));
+      state = model.drop(state, at(types[random(types.length)], random(1200) - 50, random(900) - 50), nesting);
       count++;
     } else if (all.length) {
       const lifted = model.lift(state, all[random(all.length)].id);
@@ -180,11 +223,13 @@ test("5000 random moves keep every rule", () => {
         state = lifted.state;
         count -= model.allBlocks(lifted.row).length;
       } else {
-        state = model.drop(lifted.state, { ...lifted.row, x: random(1200) - 50, y: random(900) - 50 });
+        state = model.drop(lifted.state, { ...lifted.row, x: random(1200) - 50, y: random(900) - 50 }, nesting);
       }
     }
+    deepest = Math.max(deepest, ...state.rows.flatMap((r) => r.blocks.map(depthOf)));
     check(state, count);
     const again = model.load(model.save(state));
     assert.equal(model.save(again), model.save(state));
   }
+  assert.ok(deepest >= 3, `nested ${deepest} deep`);
 });
