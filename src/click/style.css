@@ -28,17 +28,24 @@ aside {
   display: flex; align-items: center; gap: 20px;
 }
 #blocks { flex: 1; min-width: 0; display: grid; gap: 8px; }
-#top { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-width: 0; }
-#kinds { flex: none; display: flex; gap: 8px; }
+#second { display: flex; min-width: 0; }
+#commands { flex: 1; }
+/* With a car: two tabs on the left. The chosen one and its blocks share one background. */
+#kinds { flex: none; width: 64px; display: flex; flex-direction: column; gap: 4px; }
 #kinds[hidden] { display: none; }
-/* Both kinds of commands need the same height, so that nothing jumps when switching. */
-#top:has(#kinds:not([hidden])) + #commands { min-height: 92px; }
 #kinds button {
-  width: 64px; height: 56px; border-radius: 16px; background: #fff; opacity: 0.6;
-  display: grid; place-items: center; font-size: 34px; line-height: 1;
+  flex: 1; border-radius: 14px 0 0 14px; background: #e4eef3; display: grid; place-items: center;
+  font-size: 24px; line-height: 1; margin-right: 6px;
 }
-#kinds svg { width: 42px; }
-#kinds button[aria-pressed="true"], #car[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 5px #1565c0; }
+#kinds button > * { opacity: 0.55; }
+#kinds svg { width: 30px; }
+#kinds button[aria-pressed="true"] { margin-right: 0; font-size: 34px; }
+#kinds button[aria-pressed="true"] > * { opacity: 1; }
+#kinds button[aria-pressed="true"] svg { width: 44px; }
+#kinds:not([hidden]) + #commands { height: 104px; padding: 0 12px; border-radius: 0 14px 14px 0; }
+[data-kind="microbit"] #commands, #kinds [data-kind="microbit"][aria-pressed="true"] { background: #dff0c8; }
+[data-kind="car"] #commands, #kinds [data-kind="car"][aria-pressed="true"] { background: #37474f; }
+#car[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 5px #1565c0; }
 #caps, #commands { display: flex; gap: 10px; align-items: center; min-width: 0; }
 #blocks [data-type] { cursor: grab; touch-action: none; min-width: 0; }
 #blocks [data-type] svg { display: block; width: 100%; height: auto; }

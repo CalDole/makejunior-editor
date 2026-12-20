@@ -391,14 +391,24 @@ function showPalette() {
   }
   [...$("levels").children].forEach((star, i) => star.setAttribute("aria-pressed", i + 1 === shownLevel));
   $("kinds").hidden = !car.on;
+  $("second").dataset.kind = car.on ? kind : "";
   for (const button of $("kinds").children) button.setAttribute("aria-pressed", button.dataset.kind === kind);
   $("car").setAttribute("aria-pressed", car.on);
   $("model").hidden = !car.on;
 }
+// The new blocks come out of the tab, so that it is seen what has changed.
+function slideIn() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const button of $("commands").children) {
+    button.animate([{ transform: "translateX(-60px)", opacity: 0 }, {}], { duration: 280, easing: "ease-out" });
+  }
+}
 for (const button of $("kinds").children) {
   button.onclick = () => {
+    if (kind === button.dataset.kind) return;
     kind = button.dataset.kind;
     showPalette();
+    slideIn();
   };
 }
 $("car").onclick = () => {
