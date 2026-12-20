@@ -30,6 +30,23 @@ programs, saved only in this browser. A program can be copied as a link, with al
 its blocks in the part after the `#`. One button sends the program to a real
 micro:bit over USB; engine B makes the file for that.
 
+### Good to know about the car and messages
+
+- **Not tested on real hardware:** no real car has driven with these blocks, and
+  no two micro:bits have exchanged a message with them.
+- **Choose the car model in the folder before sending.** Without it, the micro:bit
+  shows arrows instead of driving, and the wall and line sensors never respond.
+  On the play mat they always work.
+- **In a classroom,** every micro:bit nearby hears every message. Two pairs that
+  use the same colour control each other's cars.
+- **A micro:bit does not hear its own messages.** In the editor, the 📬 buttons
+  play the part of the other micro:bit.
+- **The motor block ⚙️ drives until something stops it,** also after the script
+  has ended. Try it on the play mat first, not on a table.
+- **Following a line is not possible:** the smallest turn is a quarter turn.
+  Driving until a line works in the editor.
+- **The play mat only shows the idea.** A real car drives less exactly.
+
 | File | Purpose |
 |---|---|
 | `click.html`, `src/click/style.css` | Page and look |
