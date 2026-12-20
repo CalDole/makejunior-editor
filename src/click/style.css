@@ -27,26 +27,28 @@ aside {
   grid-area: palette; background: #c5dbe6; padding: 10px 20px;
   display: flex; align-items: center; gap: 20px;
 }
-#blocks { flex: 1; min-width: 0; display: grid; gap: 8px; }
-#second { display: flex; min-width: 0; }
-#commands { flex: 1; }
-/* With a car: two tabs on the left. The chosen one and its blocks share one background. */
-#kinds { flex: none; width: 64px; display: flex; flex-direction: column; gap: 4px; }
-#kinds[hidden] { display: none; }
-#kinds button {
-  flex: 1; border-radius: 14px 0 0 14px; background: #e4eef3; display: grid; place-items: center;
-  font-size: 24px; line-height: 1; margin-right: 6px;
+#blocks { flex: 1; min-width: 0; }
+/* Three tabs. The chosen one and its blocks share one background. */
+#tabs { display: flex; gap: 6px; height: 50px; align-items: end; }
+#tabs [hidden] { display: none; }
+#tabs button {
+  width: 96px; height: 44px; border-radius: 14px 14px 0 0; background: #e4eef3;
+  display: grid; place-items: center; font-size: 24px; line-height: 1;
 }
-#kinds button > * { opacity: 0.55; }
-#kinds svg { width: 30px; }
-#kinds button[aria-pressed="true"] { margin-right: 0; font-size: 34px; }
-#kinds button[aria-pressed="true"] > * { opacity: 1; }
-#kinds button[aria-pressed="true"] svg { width: 44px; }
-#kinds:not([hidden]) + #commands { height: 104px; padding: 0 12px; border-radius: 0 14px 14px 0; }
-[data-kind="microbit"] #commands, #kinds [data-kind="microbit"][aria-pressed="true"] { background: #dff0c8; }
-[data-kind="car"] #commands, #kinds [data-kind="car"][aria-pressed="true"] { background: #37474f; }
+#tabs button > * { opacity: 0.55; }
+#tabs svg { width: 32px; }
+#tabs button[aria-pressed="true"] { height: 50px; font-size: 34px; }
+#tabs button[aria-pressed="true"] > * { opacity: 1; }
+#tabs button[aria-pressed="true"] svg { width: 46px; }
+#shelf {
+  display: flex; gap: 10px; align-items: center; min-width: 0;
+  height: 110px; padding: 0 12px; border-radius: 0 14px 14px 14px;
+}
+#shelf.sliding { pointer-events: none; }
+#shelf[data-tab="start"], #tabs [data-tab="start"][aria-pressed="true"] { background: #fff0b8; }
+#shelf[data-tab="microbit"], #tabs [data-tab="microbit"][aria-pressed="true"] { background: #dff0c8; }
+#shelf[data-tab="car"], #tabs [data-tab="car"][aria-pressed="true"] { background: #37474f; }
 #car[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 5px #1565c0; }
-#caps, #commands { display: flex; gap: 10px; align-items: center; min-width: 0; }
 #blocks [data-type] { cursor: grab; touch-action: none; min-width: 0; }
 #blocks [data-type] svg { display: block; width: 100%; height: auto; }
 

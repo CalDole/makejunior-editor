@@ -21,7 +21,8 @@ npm run dev      # keep this window open
 ## Editor
 
 Picture blocks snap together from left to right. A repeat stretches
-around other blocks. Tapping a block opens its choices, for example another
+around other blocks. The blocks are on tabs: 🏁 what starts a script, ❤️ what happens,
+🚗 what the car does. Tapping a block opens its choices, for example another
 picture or button B. A drawn micro:bit imitates the blocks. Stars in the folder choose
 between 8 blocks and all 14. At the highest level, repeats and forks go into each other. A
 switch in the folder adds blocks for a robot car. Programs that drive need a

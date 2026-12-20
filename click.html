@@ -36,19 +36,17 @@
     </aside>
     <footer id="palette">
       <div id="blocks">
-        <div id="caps"></div>
-        <div id="second">
-          <div id="kinds" hidden>
-            <button data-kind="microbit" aria-label="Blocks for the micro:bit">
-              <svg viewBox="6 23 48 36" aria-hidden="true">
-                <rect x="8" y="25" width="44" height="32" rx="6" fill="#1d2528" />
-                <path d="M30 49l-8-8a5 5 0 0 1 8-6 5 5 0 0 1 8 6z" fill="#ff3b30" />
-              </svg>
-            </button>
-            <button data-kind="car" aria-label="Blocks for the car"><span>🚗</span></button>
-          </div>
-          <div id="commands"></div>
+        <div id="tabs">
+          <button data-tab="start" aria-label="Blocks that start a script"><span>🏁</span></button>
+          <button data-tab="microbit" aria-label="Blocks for the micro:bit">
+            <svg viewBox="6 23 48 36" aria-hidden="true">
+              <rect x="8" y="25" width="44" height="32" rx="6" fill="#1d2528" />
+              <path d="M30 49l-8-8a5 5 0 0 1 8-6 5 5 0 0 1 8 6z" fill="#ff3b30" />
+            </svg>
+          </button>
+          <button data-tab="car" aria-label="Blocks for the car"><span>🚗</span></button>
         </div>
+        <div id="shelf"></div>
       </div>
       <div id="tools">
         <button id="folder" class="round" aria-label="My programs">📁</button>

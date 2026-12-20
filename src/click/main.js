@@ -95,6 +95,7 @@ function change(next) {
     undoSteps = [...undoSteps, state].slice(-UNDO_STEPS);
     state = next;
     writeProgram(slot, state);
+    if (!state.rows.length) openTab("start");
   }
   render();
 }
@@ -168,7 +169,8 @@ function wiggle(element) {
 
 // Nothing can start: show the blocks that begin a script.
 function showCaps() {
-  for (const button of $("caps").children) if (!button.hidden) wiggle(button);
+  openTab("start");
+  for (const button of $("shelf").children) if (!button.hidden) wiggle(button);
 }
 
 $("play").onclick = () => {
@@ -359,8 +361,7 @@ function addByClick(type) {
   drawn.get(added ?? model.lastRow(state).blocks.at(-1).id).scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
-// Blocks that begin a script stand in a row of their own above the others.
-for (const [type, { label, cap, lanes }] of Object.entries(blockTypes)) {
+for (const [type, { label, cap, car: ofCar, lanes }] of Object.entries(blockTypes)) {
   const button = document.createElement("button");
   button.dataset.type = type;
   button.setAttribute("aria-label", label);
@@ -370,8 +371,13 @@ for (const [type, { label, cap, lanes }] of Object.entries(blockTypes)) {
   button.style.flexBasis = `${(width - 4) * PALETTE_SCALE}px`;
   button.append(picture);
   // Mouse and touch are handled below. This is for the keyboard.
-  button.addEventListener("click", (event) => event.detail === 0 && addByClick(type));
-  $(cap ? "caps" : "commands").append(button);
+  button.addEventListener("click", (event) => {
+    if (event.detail !== 0) return;
+    addByClick(type);
+    afterAdding(type);
+  });
+  button.dataset.tab = cap ? "start" : ofCar ? "car" : "microbit";
+  $("shelf").append(button);
 }
 
 // The level only decides which blocks the palette shows. Blocks of a higher level
@@ -379,38 +385,54 @@ for (const [type, { label, cap, lanes }] of Object.entries(blockTypes)) {
 let shownLevel = readLevel();
 // Only the highest level lets repeats and forks go into each other.
 const nesting = () => shownLevel === LEVELS;
-// With a car, the second row shows either the commands of the micro:bit or those of the car.
 const car = readCar();
-let kind = "microbit";
+// An empty program begins with the blocks that start a script.
+const tabFor = (program) => (program.rows.length ? "microbit" : "start");
+let tab = tabFor(state);
+let lastCommands = "microbit"; // the tab to go on with after a start block
 function showPalette() {
-  if (!car.on) kind = "microbit";
-  for (const button of $("blocks").querySelectorAll("[data-type]")) {
+  if (!car.on) {
+    lastCommands = "microbit";
+    if (tab === "car") tab = "microbit";
+  }
+  const hadFocus = $("shelf").contains(document.activeElement);
+  for (const button of $("shelf").children) {
     const type = blockTypes[button.dataset.type];
-    const otherKind = type.cap ? type.car && !car.on : !!type.car !== (kind === "car");
-    button.hidden = (type.level ?? 1) > shownLevel || otherKind;
+    button.hidden = button.dataset.tab !== tab || (type.level ?? 1) > shownLevel || (!!type.car && !car.on);
   }
   [...$("levels").children].forEach((star, i) => star.setAttribute("aria-pressed", i + 1 === shownLevel));
-  $("kinds").hidden = !car.on;
-  $("second").dataset.kind = car.on ? kind : "";
-  for (const button of $("kinds").children) button.setAttribute("aria-pressed", button.dataset.kind === kind);
+  for (const button of $("tabs").children) {
+    button.setAttribute("aria-pressed", button.dataset.tab === tab);
+    button.hidden = button.dataset.tab === "car" && !car.on;
+    if (hadFocus && button.dataset.tab === tab) button.focus();
+  }
+  $("shelf").dataset.tab = tab;
   $("car").setAttribute("aria-pressed", car.on);
   $("model").hidden = !car.on;
 }
-// The new blocks come out of the tab, so that it is seen what has changed.
-function slideIn() {
+
+const SLIDE_TIME = 280;
+let sliding;
+function openTab(next) {
+  if (next === tab) return;
+  tab = next;
+  if (tab !== "start") lastCommands = tab;
+  showPalette();
+  // The new blocks slide in, so that it is seen what has changed. Until they are
+  // there, a second quick tap must not hit a block that was not meant.
+  $("shelf").classList.add("sliding");
+  clearTimeout(sliding);
+  sliding = setTimeout(() => $("shelf").classList.remove("sliding"), SLIDE_TIME);
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  for (const button of $("commands").children) {
-    button.animate([{ transform: "translateX(-60px)", opacity: 0 }, {}], { duration: 280, easing: "ease-out" });
+  for (const button of $("shelf").children) {
+    if (button.hidden) continue;
+    button.animate([{ transform: "translateX(-60px)", opacity: 0 }, {}], { duration: SLIDE_TIME, easing: "ease-out" });
   }
 }
-for (const button of $("kinds").children) {
-  button.onclick = () => {
-    if (kind === button.dataset.kind) return;
-    kind = button.dataset.kind;
-    showPalette();
-    slideIn();
-  };
-}
+for (const button of $("tabs").children) button.onclick = () => openTab(button.dataset.tab);
+// After a start block, something has to happen: go on with the commands.
+const afterAdding = (type) => blockTypes[type].cap && openTab(lastCommands);
+
 $("car").onclick = () => {
   car.on = !car.on;
   writeCar(car);
@@ -480,6 +502,7 @@ function openSlot(next) {
   undoSteps = undoOfSlot[slot];
   writeSlot(slot);
   mat.reset();
+  openTab(tabFor(state));
   area.scrollTo(0, 0);
   render();
 }
@@ -651,15 +674,21 @@ document.addEventListener("pointerup", (event) => {
   if (!drag.row) {
     const { type, blockId } = drag;
     endDrag();
-    if (!blockId) addByClick(type);
+    if (!blockId) {
+      addByClick(type);
+      afterAdding(type);
+    }
     else if (blockId !== justClosed) openChoices(blockId);
     return;
   }
   moveDrag(event);
-  const { rest, row } = drag;
+  const { rest, row, type, blockId } = drag;
   const place = target(event);
   endDrag();
-  if (place === "area") change(model.drop(rest, row, nesting()));
+  if (place === "area") {
+    change(model.drop(rest, row, nesting()));
+    if (!blockId) afterAdding(type);
+  }
   else if (place === "bin") change(rest);
   else render(); // dropped elsewhere: everything stays as it was
 });
