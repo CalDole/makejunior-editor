@@ -87,6 +87,9 @@ aside { transition: background 0.3s; }
 #send.done svg, #send.failed svg { display: none; }
 #send.done::before { content: "✅"; }
 #send.failed::before { content: "❌"; }
+[data-icon] > .drawing, .letter-sent > .drawing { width: 1.3em; height: 1.3em; display: block; margin: auto; }
+#tabs span[data-icon] > .drawing { width: 32px; height: 32px; }
+#tabs button[aria-pressed="true"] span[data-icon] > .drawing { width: 44px; height: 44px; }
 .round:disabled { opacity: 0.35; cursor: default; }
 #tools { flex: none; display: grid; grid-template-columns: auto auto; gap: 8px 12px; }
 #bin {
@@ -112,7 +115,7 @@ aside { transition: background 0.3s; }
 #rows .loose { opacity: 0.45; }
 #rows .ghost { opacity: 1; transition: none; pointer-events: none; }
 #rows .ghost .shape { fill: #fff; stroke: #1565c0; stroke-width: 4; stroke-dasharray: 8 6; }
-#rows .ghost text, #rows .ghost .logo, #rows .ghost .cross { display: none; }
+#rows .ghost text, #rows .ghost .logo, #rows .ghost .cross, #rows .ghost .drawing { display: none; }
 #rows .running .shape, #rows .waiting .shape { stroke: #1565c0; stroke-width: 6; }
 .field > rect { fill: #fff; stroke: #0004; stroke-width: 1.5; }
 .field .more { fill: #1565c0; }

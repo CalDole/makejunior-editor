@@ -21,8 +21,8 @@ npm run dev      # keep this window open
 ## Editor
 
 Picture blocks snap together from left to right. A repeat stretches
-around other blocks. The blocks are on tabs: 🏁 what starts a script, ❤️ what happens,
-🚗 what the car does. Tapping a block opens its choices, for example another
+around other blocks. The blocks are on tabs: what starts a script (a green flag), what happens on the
+micro:bit, and what the car does. Tapping a block opens its choices, for example another
 picture or button B. A drawn micro:bit imitates the blocks. Stars in the folder choose
 between 8 blocks and all 14. At the highest level, repeats and forks go into each other. A
 switch in the folder adds blocks for a robot car. Programs that drive or use
@@ -52,6 +52,7 @@ micro:bit over USB; engine B makes the file for that.
 |---|---|
 | `click.html`, `src/click/style.css` | Page and look |
 | `src/click/blocks.js` | The blocks and their shapes |
+| `src/click/icons.js` | The pictures of the blocks, drawn in SVG |
 | `src/click/model.js` | Rules for building scripts, without any drawing |
 | `src/click/microbit.js` | The drawn micro:bit and playing a program |
 | `src/click/cars.js` | The car models an adult can choose |
@@ -64,6 +65,14 @@ micro:bit over USB; engine B makes the file for that.
 | `src/click/main.js` | Dragging, clicking, choices, bin, undo |
 | `src/click/texts.js`, `src/click/languages/` | Tooltips in 15 languages |
 | `test/model.test.js` | Tests of the rules: `npm test` |
+
+### Pictures
+
+Every block has its own drawing in full colour, the same on every device, in
+`src/click/icons.js`. The micro:bit is always drawn the same, hands are a white glove,
+the car is seen from above, and white arrows mean moving or doing again. Message blocks
+take the colour of their message. The pictures are first drafts: corrections and better
+drawings are welcome.
 
 ### Languages
 

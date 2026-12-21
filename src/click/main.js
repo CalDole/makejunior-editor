@@ -1,5 +1,5 @@
 import {
-  WIDTH, HEIGHT, PALETTE_HEIGHT, blockTypes, drawBlock, drawLogo, eventOf, labelOf, newBlock, sizeOf, svg,
+  WIDTH, HEIGHT, PALETTE_HEIGHT, blockTypes, drawBlock, drawLogo, eventOf, iconSvg, labelOf, newBlock, sizeOf, svg,
 } from "./blocks.js";
 import { cars } from "./cars.js";
 import * as model from "./model.js";
@@ -26,6 +26,11 @@ let slot = readSlot();
 let state = programs[slot];
 let undoSteps = undoOfSlot[slot];
 let drag = null;
+
+// The pictures of the page that are not on blocks.
+for (const element of document.querySelectorAll("[data-icon]")) {
+  element.replaceChildren(iconSvg(element.dataset.icon, element.dataset.message));
+}
 
 // ---------- Tooltips ----------
 
@@ -156,7 +161,7 @@ function flyAway(color) {
   const letter = document.createElement("div");
   letter.className = "letter-sent";
   letter.dataset.message = color;
-  letter.textContent = "✉️";
+  letter.append(iconSvg("letter", color));
   const box = microbit.board.getBoundingClientRect();
   letter.style.left = `${(box.left + box.right) / 2}px`;
   letter.style.top = `${(box.top + box.bottom) / 2}px`;
@@ -300,9 +305,10 @@ function openChoices(blockId) {
   openedAt = scrolledTo();
   // The sensors of the car are only offered when there is one.
   const offered = choices.filter((choice) => !choice.car || car.on || choice.value === block.value);
-  const buttons = offered.map(({ value, icon, text, logo, label, part }) => {
+  const buttons = offered.map(({ value, icon, picture, text, logo, label, part }) => {
     const button = document.createElement("button");
-    button.textContent = icon ?? text ?? "";
+    if (icon || picture) button.append(iconSvg(icon ?? picture, value));
+    if (text) button.append(text);
     if (logo) button.append(svg("svg", { viewBox: "-20 -13 40 26" }, drawLogo()));
     name(button, () => t(label, part));
     button.setAttribute("aria-pressed", value === block.value);

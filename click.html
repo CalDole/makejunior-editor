@@ -13,15 +13,15 @@
       <div id="mat"></div>
       <div id="microbit"></div>
       <div id="moves">
-        <button class="round" data-events="onTilt:Left" aria-label="Tilt left">⬅️</button>
-        <button class="round" data-events="onShake sensor:Shaken" aria-label="Shake">📳</button>
-        <button class="round" data-events="onTilt:Right" aria-label="Tilt right">➡️</button>
-        <button class="round" data-events="sensor:Dark" data-light="Dark" aria-label="Dark">🌙</button>
-        <button class="round" data-events="sensor:Bright" data-light="Bright" aria-label="Bright">☀️</button>
-        <button class="round" data-events="onMessage:Red" data-message="Red">📬</button>
-        <button class="round" data-events="onMessage:Yellow" data-message="Yellow">📬</button>
-        <button class="round" data-events="onMessage:Green" data-message="Green">📬</button>
-        <button class="round" data-events="onMessage:Blue" data-message="Blue">📬</button>
+        <button class="round" data-events="onTilt:Left" data-icon="tiltLeft" aria-label="Tilt left"></button>
+        <button class="round" data-events="onShake sensor:Shaken" data-icon="shake" aria-label="Shake"></button>
+        <button class="round" data-events="onTilt:Right" data-icon="tiltRight" aria-label="Tilt right"></button>
+        <button class="round" data-events="sensor:Dark" data-light="Dark" data-icon="dark" aria-label="Dark"></button>
+        <button class="round" data-events="sensor:Bright" data-light="Bright" data-icon="bright" aria-label="Bright"></button>
+        <button class="round" data-events="onMessage:Red" data-message="Red" data-icon="messageGet"></button>
+        <button class="round" data-events="onMessage:Yellow" data-message="Yellow" data-icon="messageGet"></button>
+        <button class="round" data-events="onMessage:Green" data-message="Green" data-icon="messageGet"></button>
+        <button class="round" data-events="onMessage:Blue" data-message="Blue" data-icon="messageGet"></button>
       </div>
       <div id="actions">
         <button id="play" class="round" aria-label="Play">▶️</button>
@@ -37,14 +37,14 @@
     <footer id="palette">
       <div id="blocks">
         <div id="tabs">
-          <button data-tab="start" aria-label="Blocks that start a script"><span>🏁</span></button>
+          <button data-tab="start" aria-label="Blocks that start a script"><span data-icon="start"></span></button>
           <button data-tab="microbit" aria-label="Blocks for the micro:bit">
             <svg viewBox="6 23 48 36" aria-hidden="true">
               <rect x="8" y="25" width="44" height="32" rx="6" fill="#1d2528" />
               <path d="M30 49l-8-8a5 5 0 0 1 8-6 5 5 0 0 1 8 6z" fill="#ff3b30" />
             </svg>
           </button>
-          <button data-tab="car" aria-label="Blocks for the car"><span>🚗</span></button>
+          <button data-tab="car" aria-label="Blocks for the car"><span data-icon="car"></span></button>
         </div>
         <div id="shelf"></div>
       </div>
@@ -59,7 +59,7 @@
       <div id="slots"></div>
       <div id="bar">
         <div id="levels"></div>
-        <button id="car" aria-label="Show the blocks for a robot car">🚗</button>
+        <button id="car" aria-label="Show the blocks for a robot car" data-icon="car"></button>
         <select id="model" aria-label="Car model"></select>
         <select id="language" aria-label="Language"></select>
         <button id="share" class="round" aria-label="Copy a link to the open program">🔗</button>
