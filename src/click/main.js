@@ -283,13 +283,13 @@ function openChoices(blockId) {
   const row = $("choices");
   row.replaceChildren(...buttons);
   row.hidden = false;
-  // Above the block, or below its arrow when there is no room. Never outside the window.
+  // Above the block, or below its first line when there is no room. Never outside the window.
   const box = drawn.get(blockId).querySelector(".shape").getBoundingClientRect();
-  const arrow = drawn.get(blockId).querySelector(".more").getBoundingClientRect();
-  const left = (arrow.left + arrow.right - row.offsetWidth) / 2;
+  const field = drawn.get(blockId).querySelector(".field").getBoundingClientRect();
+  const left = (field.left + field.right - row.offsetWidth) / 2;
   const above = box.top - row.offsetHeight - 10;
   row.style.left = `${Math.max(8, Math.min(left, innerWidth - row.offsetWidth - 8))}px`;
-  row.style.top = `${above < 8 ? arrow.bottom + 14 : above}px`;
+  row.style.top = `${above < 8 ? box.top + HEIGHT + 10 : above}px`;
 }
 
 document.addEventListener("pointerdown", (event) => {

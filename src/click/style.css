@@ -114,9 +114,11 @@ aside { transition: background 0.3s; }
 #rows .ghost .shape { fill: #fff; stroke: #1565c0; stroke-width: 4; stroke-dasharray: 8 6; }
 #rows .ghost text, #rows .ghost .logo, #rows .ghost .cross { display: none; }
 #rows .running .shape, #rows .waiting .shape { stroke: #1565c0; stroke-width: 6; }
-.block .more { display: none; fill: #fffd; }
-#rows .more { display: block; }
-#rows .ghost .more { display: none; }
+.field > rect { fill: #fff; stroke: #0004; stroke-width: 1.5; }
+.field .more { fill: #1565c0; }
+.field.own .icon { font-size: 32px; }
+.field.wide .value { font-size: 18px; }
+#rows .ghost .field { display: none; }
 
 #choices {
   position: fixed; z-index: 4; display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; max-width: calc(100vw - 16px);

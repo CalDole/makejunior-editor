@@ -258,6 +258,35 @@ function drawChoice({ text, logo }, x, y, size) {
   return parts;
 }
 
+// A white field like in a form: what is in it can be changed by tapping the block.
+// It holds the choice and an arrow, and has a fixed size, so that nothing jumps.
+function drawField(look, cap) {
+  const { icon, text, logo } = look;
+  const left = cap ? 20 : 16;
+  const right = 86;
+  // The choice of a picture or sound block is its big icon, all others have it below the icon.
+  const own = look.choices.some((choice) => choice.icon);
+  const [top, height] = !own ? [43, 32] : text ? [5, 46] : [14, 52];
+  const x = (left + right - 18) / 2;
+  const y = top + height / 2;
+  const choice = [];
+  if (own) {
+    choice.push(svg("text", { class: "icon", x, y }, icon));
+  } else if (logo && text) {
+    const drawing = drawLogo();
+    drawing.setAttribute("transform", `translate(${x + 13} ${y}) scale(0.66)`);
+    choice.push(svg("text", { class: "value", x: x - 12.5, y }, text), drawing);
+  } else {
+    choice.push(...drawChoice(look, x, y, "value"));
+  }
+  const wide = (logo && text) || (!own && [...text ?? ""].length > 2);
+  return svg("g", { class: `field${own ? " own" : wide ? " wide" : ""}` },
+    svg("rect", { x: left, y: top, width: right - left, height, rx: 11 }),
+    ...choice,
+    svg("path", { class: "more", d: `M${right - 19} ${y - 4} h15 l-7.5 9 Z` })
+  );
+}
+
 // The other lane of a fork shows the sensor crossed out.
 const crossedOut = (choice, x, y, size) => [
   ...drawChoice(choice, x, y, size),
@@ -271,7 +300,8 @@ export const sizeOf = (block) => (block.lanes ? [roomIn(block), ...block.lanes.m
 export const PALETTE_HEIGHT = HEIGHT + BAR;
 const PALETTE_ROOM = 16;
 
-// In the `palette` a block with lanes is smaller, to save space.
+// In the `palette` a block with lanes is smaller, to save space. There is no field,
+// because nothing can be chosen there.
 export function drawBlock(block, palette = false) {
   const { type, lanes } = block;
   const { cap, end, fills, color, choices } = blockTypes[type];
@@ -285,15 +315,18 @@ export function drawBlock(block, palette = false) {
   const g = svg("g", { class: "block" });
   g.append(svg("path", { class: "shape", d: shape, fill: color, "fill-rule": "evenodd" }));
   if (fills) g.append(svg("path", { class: "filling", d: shape }));
-  g.append(
-    svg("text", { class: "icon", x: middle, y: small ? (choices ? 27 : 32) : choices ? 37 : 41 }, icon)
-  );
-  g.append(...drawChoice(look, middle, choices ? 56 : 64, "value"));
+  if (choices && !palette) {
+    // The icon says what the block does, the field which one. A sound also has its speaker.
+    if (!choices.some((choice) => choice.icon)) g.append(svg("text", { class: "icon", x: middle, y: 23 }, icon));
+    else if (text) g.append(svg("text", { class: "value", x: middle, y: 64 }, text));
+    g.append(drawField(look, cap));
+  } else {
+    g.append(svg("text", { class: "icon", x: middle, y: small ? (choices ? 27 : 32) : choices ? 37 : 41 }, icon));
+    g.append(...drawChoice(look, middle, choices ? 56 : 64, "value"));
+  }
   if (lanes?.length === 2) {
     const place = palette ? [85, "value"] : [topOf(block, 1) + HEIGHT / 2, logo || [...text].length > 2 ? "value" : "icon"];
     g.append(...crossedOut(look, middle, ...place));
   }
-  // A small arrow shows that the block can be tapped to choose something else.
-  if (choices) g.append(svg("path", { class: "more", d: `M${middle - 7} 69 h14 l-7 7 Z` }));
   return g;
 }
