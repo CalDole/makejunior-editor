@@ -1,5 +1,6 @@
 // The blocks: meaning, look and shape.
 // Emoji are PLACEHOLDERS until the real icons are designed.
+import { t } from "./texts.js";
 
 export const WIDTH = 88;
 export const HEIGHT = 80;
@@ -31,8 +32,8 @@ const sensors = [
   { value: "Dark", text: "🌙", label: "Dark" },
   { value: "Bright", text: "☀️", label: "Bright" },
   { value: "Shaken", text: "📳", label: "Shaken" },
-  { value: "ButtonA", text: "✊A", label: "Button A held" },
-  { value: "ButtonB", text: "✊B", label: "Button B held" },
+  { value: "ButtonA", text: "✊A", label: "Button {} held", part: "A" },
+  { value: "ButtonB", text: "✊B", label: "Button {} held", part: "B" },
   { value: "ButtonLogo", text: "✊", logo: true, label: "Logo held" },
   { value: "Wall", text: "🧱", label: "Wall ahead", car: true },
   { value: "Line", text: "⬛", label: "Line", car: true },
@@ -48,7 +49,7 @@ const sensors = [
 // `car` blocks and choices belong to a robot car. Those with `radio` also work without one. `drive` blocks show an arrow on the screen, and one
 // step takes `time` milliseconds at medium speed, as in the extension.
 // `cap` begins a script, `end` closes it, and `lanes` is the number of lanes for other blocks.
-// `label` is only for screen readers, never visible.
+// `label` is for tooltips and screen readers, see texts.js. It is never on a block.
 const steps = (from1to) => Array.from({ length: from1to }, (_, i) => ({ value: i + 1, text: String(i + 1), label: String(i + 1) }));
 const carLengths = { car: true, time: 500, color: "#64879d", choices: steps(5) };
 const quarterTurns = { car: true, time: 350, color: "#64879d", choices: steps(4) };
@@ -63,17 +64,17 @@ const colors = [
 export const blockTypes = {
   start: { name: "onStart", cap: true, color: "#f2b705", icon: "🏁", label: "Start" },
   button: {
-    name: "onButton", cap: true, color: "#f2b705", icon: "👆", label: "Button",
+    name: "onButton", cap: true, color: "#f2b705", icon: "👆", label: "When pressed",
     choices: buttons,
   },
   // Repeats the script while the button is held down.
   hold: {
-    name: "whileHeld", level: 2, cap: true, color: "#f2b705", icon: "✊", label: "While held",
+    name: "whileHeld", level: 2, cap: true, color: "#f2b705", icon: "✊", label: "While held down",
     choices: buttons,
   },
-  shake: { name: "onShake", level: 2, cap: true, color: "#f2b705", icon: "📳", label: "Shake" },
+  shake: { name: "onShake", level: 2, cap: true, color: "#f2b705", icon: "📳", label: "When shaken" },
   tilt: {
-    name: "onTilt", level: 2, cap: true, color: "#f2b705", icon: "⚖️", label: "Tilt",
+    name: "onTilt", level: 2, cap: true, color: "#f2b705", icon: "⚖️", label: "When tilted",
     choices: [
       { value: "Left", text: "⬅️", label: "Left" },
       { value: "Right", text: "➡️", label: "Right" },
@@ -121,7 +122,8 @@ export const blockTypes = {
   // Runs the upper lane when the sensor says yes, otherwise the lower one.
   // It begins with dark: shaking is hardly ever just happening when the fork looks.
   fork: {
-    name: "fork", level: 3, senses: true, lanes: 2, color: "#3fa9a4", icon: "🔀", label: "Fork", choices: sensors,
+    name: "fork", level: 3, senses: true, lanes: 2, color: "#3fa9a4", icon: "🔀",
+    label: "Fork: above if yes, below if no", choices: sensors,
   },
   // Repeats everything that stands before it.
   forever: { name: "repeatForever", end: true, color: "#e57399", icon: "♾️", label: "Repeat forever" },
@@ -140,7 +142,8 @@ export const blockTypes = {
   },
   // A message from another micro:bit.
   message: {
-    name: "onMessage", level: 2, cap: true, car: true, radio: true, color: "#f2b705", icon: "📬", label: "Message",
+    name: "onMessage", level: 2, cap: true, car: true, radio: true, color: "#f2b705", icon: "📬",
+    label: "When a message arrives",
     choices: colors,
   },
   // Drives until it is switched off.
@@ -202,7 +205,7 @@ export const usesLogo = (block) => !!choiceOf(block)?.logo;
 export const labelOf = (block) => {
   const { label } = blockTypes[block.type];
   const choice = choiceOf(block);
-  return choice ? `${label}: ${choice.label}` : label;
+  return choice ? t("{}: {}", t(label), t(choice.label, choice.part)) : t(label);
 };
 
 // The logo of the micro:bit, around the point 0 0.

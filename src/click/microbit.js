@@ -39,7 +39,7 @@ export function drawMicrobit() {
     board.append(svg("circle", { class: "pin", cx: 36 + i * 47, cy: 180, r: 6, fill: "#fff" }));
   }
   const drawButton = (name, x) => {
-    const button = svg("g", { class: `push button-${name.toLowerCase()}`, role: "button", tabindex: 0, "aria-label": `Button ${name}` });
+    const button = svg("g", { class: `push button-${name.toLowerCase()}`, role: "button", tabindex: 0 });
     button.append(
       svg("circle", { class: "halo", cx: x, cy: 90, r: 27 }),
       svg("rect", { x: x - 20, y: 70, width: 40, height: 40, rx: 6, fill: "#b9c0c4" }),
@@ -50,7 +50,7 @@ export function drawMicrobit() {
     return button;
   };
   const drawTouchLogo = () => {
-    const button = svg("g", { class: "push button-logo", role: "button", tabindex: 0, "aria-label": "Logo" });
+    const button = svg("g", { class: "push button-logo", role: "button", tabindex: 0 });
     const logo = drawLogo();
     logo.setAttribute("transform", "translate(130 26) scale(1.35)");
     button.append(

@@ -18,14 +18,14 @@
         <button class="round" data-events="onTilt:Right" aria-label="Tilt right">➡️</button>
         <button class="round" data-events="sensor:Dark" data-light="Dark" aria-label="Dark">🌙</button>
         <button class="round" data-events="sensor:Bright" data-light="Bright" aria-label="Bright">☀️</button>
-        <button class="round" data-events="onMessage:Red" data-message="Red" aria-label="Red message">📬</button>
-        <button class="round" data-events="onMessage:Yellow" data-message="Yellow" aria-label="Yellow message">📬</button>
-        <button class="round" data-events="onMessage:Green" data-message="Green" aria-label="Green message">📬</button>
-        <button class="round" data-events="onMessage:Blue" data-message="Blue" aria-label="Blue message">📬</button>
+        <button class="round" data-events="onMessage:Red" data-message="Red">📬</button>
+        <button class="round" data-events="onMessage:Yellow" data-message="Yellow">📬</button>
+        <button class="round" data-events="onMessage:Green" data-message="Green">📬</button>
+        <button class="round" data-events="onMessage:Blue" data-message="Blue">📬</button>
       </div>
       <div id="actions">
         <button id="play" class="round" aria-label="Play">▶️</button>
-        <button id="send" class="round" aria-label="Send to micro:bit" title="Send to micro:bit">
+        <button id="send" class="round" aria-label="Send to micro:bit">
           <svg viewBox="0 0 60 60" aria-hidden="true">
             <path d="M30 2v15M22 10l8 9 8-9" fill="none" stroke="#1565c0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
             <rect x="8" y="25" width="44" height="32" rx="6" fill="#1d2528" />
@@ -59,9 +59,10 @@
       <div id="slots"></div>
       <div id="bar">
         <div id="levels"></div>
-        <button id="car" title="Show the blocks for a robot car" aria-label="Show the blocks for a robot car">🚗</button>
-        <select id="model" title="Car model" aria-label="Car model"></select>
-        <button id="share" class="round" title="Copy a link to the open program" aria-label="Copy a link to the open program">🔗</button>
+        <button id="car" aria-label="Show the blocks for a robot car">🚗</button>
+        <select id="model" aria-label="Car model"></select>
+        <select id="language" aria-label="Language"></select>
+        <button id="share" class="round" aria-label="Copy a link to the open program">🔗</button>
       </div>
     </dialog>
     <div id="note" role="alert" hidden></div>

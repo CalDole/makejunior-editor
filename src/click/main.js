@@ -7,12 +7,13 @@ import { createMat } from "./mat.js";
 import { createPlayer, drawMicrobit } from "./microbit.js";
 import { fromHash, hasProgram, pageFor, toLink } from "./link.js";
 import {
-  LEVELS, drawSmall, onOtherTab, readCar, readLevel, readPrograms, readSlot,
-  writeCar, writeLevel, writeProgram, writeSlot,
+  LEVELS, drawSmall, onOtherTab, readCar, readLanguage, readLevel, readPrograms, readSlot,
+  writeCar, writeLanguage, writeLevel, writeProgram, writeSlot,
 } from "./programs.js";
 import { sendProgram } from "./send.js";
 import { createSensors } from "./sensors.js";
 import { playSound } from "./sounds.js";
+import { languages, pickLanguage, setLanguage, t, tooltip } from "./texts.js";
 
 const UNDO_STEPS = 50;
 const $ = (id) => document.getElementById(id);
@@ -25,6 +26,38 @@ let slot = readSlot();
 let state = programs[slot];
 let undoSteps = undoOfSlot[slot];
 let drag = null;
+
+// ---------- Tooltips ----------
+
+const names = new WeakMap(); // element -> its English text, or a function that makes the text
+
+// Gives an element its tooltip and its name for screen readers.
+function name(element, say) {
+  names.set(element, say);
+  const text = typeof say === "function" ? say() : t(say);
+  element.setAttribute("aria-label", text);
+  if (element.tagName === "DIALOG") return; // its tooltip would appear everywhere inside
+  if (element instanceof SVGElement) {
+    if (!element.querySelector(":scope > title")) element.prepend(svg("title"));
+    element.querySelector(":scope > title").textContent = tooltip(text);
+  } else {
+    element.title = tooltip(text);
+  }
+}
+
+function useLanguage(code) {
+  setLanguage(code);
+  document.documentElement.lang = code;
+  for (const element of document.querySelectorAll("[aria-label]")) {
+    if (names.has(element)) name(element, names.get(element));
+  }
+  if ($("model").options.length) $("model").options[0].text = t(cars[0][1]);
+}
+useLanguage(readLanguage() || pickLanguage(navigator.languages));
+for (const element of document.querySelectorAll("[aria-label]")) name(element, element.getAttribute("aria-label"));
+for (const button of document.querySelectorAll("#moves [data-message]")) {
+  name(button, () => t("{}: {}", t("Receive message"), t(button.dataset.message)));
+}
 
 // ---------- Drawing ----------
 
@@ -51,12 +84,11 @@ function render(shown = state, ghosts = new Set()) {
         drawn.set(block.id, element);
         rowsView.append(element);
       }
-      const label = labelOf(block);
-      const look = `${label} ${sizeOf(block)}`;
+      const look = `${block.value} ${sizeOf(block)}`;
       if (element.dataset.look !== look) {
         element.dataset.look = look;
-        element.setAttribute("aria-label", label);
         element.replaceChildren(...drawBlock(block).children);
+        name(element, () => labelOf(block));
       }
       element.style.transform = `translate(${row.x + x}px, ${row.y + y}px)`;
       element.classList.toggle("loose", loose);
@@ -107,6 +139,9 @@ function change(next) {
 
 const microbit = drawMicrobit();
 $("microbit").append(microbit.board);
+for (const [button, element] of Object.entries(microbit.buttons)) {
+  name(element, button === "Logo" ? button : () => t("Button {}", button));
+}
 const mat = createMat();
 $("mat").append(mat.view);
 const sensors = createSensors(mat);
@@ -159,7 +194,7 @@ const player = createPlayer(microbit, mat, sensors, {
     for (const filling of fillings.values()) filling.cancel();
     fillings.clear();
     $("play").textContent = "▶️";
-    $("play").setAttribute("aria-label", "Play");
+    name($("play"), "Play");
   },
 });
 
@@ -181,7 +216,7 @@ $("play").onclick = () => {
   if (player.play(state)) {
     if (player.isPlaying()) {
       $("play").textContent = "⏹️";
-      $("play").setAttribute("aria-label", "Stop");
+      name($("play"), "Stop");
     }
   } else {
     showCaps();
@@ -265,11 +300,11 @@ function openChoices(blockId) {
   openedAt = scrolledTo();
   // The sensors of the car are only offered when there is one.
   const offered = choices.filter((choice) => !choice.car || car.on || choice.value === block.value);
-  const buttons = offered.map(({ value, icon, text, logo, label }) => {
+  const buttons = offered.map(({ value, icon, text, logo, label, part }) => {
     const button = document.createElement("button");
     button.textContent = icon ?? text ?? "";
     if (logo) button.append(svg("svg", { viewBox: "-20 -13 40 26" }, drawLogo()));
-    button.setAttribute("aria-label", label);
+    name(button, () => t(label, part));
     button.setAttribute("aria-pressed", value === block.value);
     button.onclick = () => {
       player.stop();
@@ -319,14 +354,13 @@ window.addEventListener("resize", closeChoices);
 const RESULT_TIME = 3000;
 
 // The text is for adults and screen readers. Children see the colour ring, a tick or a cross.
-function showSending(look, text) {
+function showSending(look, say) {
   const button = $("send");
   button.classList.remove("busy", "done", "failed");
   if (look) button.classList.add(look);
   button.disabled = !!look;
   button.style.setProperty("--part", 0);
-  button.title = text;
-  button.setAttribute("aria-label", text);
+  name(button, say);
 }
 
 $("send").onclick = async () => {
@@ -343,7 +377,7 @@ $("send").onclick = async () => {
     text = error.code === "unsupported"
       ? "This browser cannot send over USB. Use Chrome or Edge."
       : error.code === "needs-v2" ? "This program needs a micro:bit V2. This one is a V1."
-      : `Not sent: ${error.message}`;
+      : () => t("Not sent: {}", error.message);
     showSending("failed", text);
   }
   // After a failure the reason stays in the tooltip until the next try.
@@ -368,7 +402,7 @@ function addByClick(type) {
 for (const [type, { label, cap, car: ofCar, lanes }] of Object.entries(blockTypes)) {
   const button = document.createElement("button");
   button.dataset.type = type;
-  button.setAttribute("aria-label", label);
+  name(button, label);
   const width = lanes ? 160 : 106;
   const picture = svg("svg", { viewBox: `-2 -2 ${width} ${(lanes ? PALETTE_HEIGHT : HEIGHT) + 4}` });
   picture.append(drawBlock(newBlock(type), true));
@@ -442,17 +476,22 @@ $("car").onclick = () => {
   writeCar(car);
   showPalette();
 };
-for (const [id, name] of cars) $("model").add(new Option(name, id));
+for (const [id, carName] of cars) $("model").add(new Option(t(carName), id));
 $("model").value = car.model;
 $("model").onchange = () => {
   car.model = $("model").value;
   writeCar(car);
 };
+for (const [code, own] of languages) $("language").add(new Option(`🌐 ${own}`, code));
+$("language").value = document.documentElement.lang;
+$("language").onchange = () => {
+  writeLanguage($("language").value);
+  useLanguage($("language").value);
+};
 for (let level = 1; level <= LEVELS; level++) {
   const button = document.createElement("button");
   button.textContent = "⭐".repeat(level);
-  button.title = `Show the blocks up to level ${level}`;
-  button.setAttribute("aria-label", button.title);
+  name(button, () => t("Show the blocks up to level {}", level));
   button.onclick = () => {
     shownLevel = level;
     writeLevel(level);
@@ -480,7 +519,7 @@ function openFolder() {
   const buttons = programs.map((program, index) => {
     const button = document.createElement("button");
     const empty = program.rows.length === 0;
-    button.setAttribute("aria-label", `Program ${index + 1}${empty ? ", empty" : ""}`);
+    name(button, () => t(empty ? "Program {}, empty" : "Program {}", index + 1));
     button.setAttribute("aria-current", index === slot);
     button.append(empty ? "➕" : drawSmall(program));
     button.onclick = () => {
@@ -531,7 +570,7 @@ $("share").onclick = async () => {
   try {
     await navigator.clipboard.writeText(link);
   } catch {
-    prompt("Copy this link:", link);
+    prompt(t("Copy this link:"), link);
     return;
   }
   $("share").textContent = "✅";
@@ -543,8 +582,7 @@ function showNote(picture, text) {
   // An open folder covers everything that is not inside it.
   ($("programs").open ? $("programs") : document.body).append($("note"));
   $("note").textContent = picture;
-  $("note").title = text;
-  $("note").setAttribute("aria-label", text);
+  name($("note"), text);
   $("note").hidden = false;
   setTimeout(() => ($("note").hidden = true), 6000);
 }

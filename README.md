@@ -62,7 +62,18 @@ micro:bit over USB; engine B makes the file for that.
 | `src/click/sounds.js` | The melodies of the micro:bit |
 | `src/click/send.js` | Making the file and sending it |
 | `src/click/main.js` | Dragging, clicking, choices, bin, undo |
+| `src/click/texts.js`, `src/click/languages/` | Tooltips in 15 languages |
 | `test/model.test.js` | Tests of the rules: `npm test` |
+
+### Languages
+
+The blocks have no words. Tooltips and screen reader texts come in 15 languages:
+English, German, Spanish, French, Italian, Portuguese, Turkish, Vietnamese, Indonesian,
+Russian, Arabic, Hindi, Chinese (simplified), Japanese and Korean. The browser decides,
+or an adult chooses in the folder 📁.
+
+No native speaker has checked the translations yet. Corrections are welcome: there is one
+file per language in `src/click/languages`.
 
 ## Engine test
 

@@ -2,6 +2,7 @@
 import { drawBlock, svg } from "./blocks.js";
 import { cars } from "./cars.js";
 import * as model from "./model.js";
+import { languages } from "./texts.js";
 
 const SLOTS = 6;
 const KEY = "makejunior-click-model";
@@ -40,6 +41,13 @@ export function readLevel() {
   return Number.isInteger(level) && level >= 1 && level <= LEVELS ? level : 1;
 }
 export const writeLevel = (level) => write(`${KEY}-level`, String(level));
+
+// The language of the tooltips. Empty when an adult has not chosen one: then the browser decides.
+export function readLanguage() {
+  const code = read(`${KEY}-language`);
+  return languages.some(([known]) => known === code) ? code : "";
+}
+export const writeLanguage = (code) => write(`${KEY}-language`, code);
 
 // Whether the car blocks are offered, and the car model. They belong to this device, not to a program.
 export function readCar() {
