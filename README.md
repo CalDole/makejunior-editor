@@ -25,8 +25,8 @@ around other blocks. The blocks are on tabs: 🏁 what starts a script, ❤️ w
 🚗 what the car does. Tapping a block opens its choices, for example another
 picture or button B. A drawn micro:bit imitates the blocks. Stars in the folder choose
 between 8 blocks and all 14. At the highest level, repeats and forks go into each other. A
-switch in the folder adds blocks for a robot car. Programs that drive need a
-micro:bit V2, a remote control that only sends messages does not. The folder also holds six
+switch in the folder adds blocks for a robot car. Programs that drive or use
+the touch logo need a micro:bit V2, a remote control that only sends messages does not. The folder also holds six
 programs, saved only in this browser. A program can be copied as a link, with all
 its blocks in the part after the `#`. One button sends the program to a real
 micro:bit over USB; engine B makes the file for that.

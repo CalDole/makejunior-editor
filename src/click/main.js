@@ -1,5 +1,5 @@
 import {
-  WIDTH, HEIGHT, PALETTE_HEIGHT, blockTypes, drawBlock, eventOf, labelOf, newBlock, sizeOf, svg,
+  WIDTH, HEIGHT, PALETTE_HEIGHT, blockTypes, drawBlock, drawLogo, eventOf, labelOf, newBlock, sizeOf, svg,
 } from "./blocks.js";
 import { cars } from "./cars.js";
 import * as model from "./model.js";
@@ -77,13 +77,16 @@ function render(shown = state, ghosts = new Set()) {
   if (!drag) {
     const withCar = shown.rows.filter(model.isScript).some(model.needsCar);
     document.body.classList.toggle("with-car", withCar);
-    microbit.strip(withCar);
   }
   // Shaking, tilting and light are only offered when a script needs them.
   const needed = shown.rows.filter(model.isScript).flatMap((row) => [
     eventOf(row.blocks[0]),
     ...model.allBlocks(row).filter((b) => blockTypes[b.type].senses).map((b) => `sensor:${b.value}`),
   ]);
+  if (!drag) {
+    const withLogo = needed.some((event) => event.endsWith("Logo"));
+    microbit.strip(document.body.classList.contains("with-car"), withLogo);
+  }
   for (const [button, own] of controls) {
     if (moves.includes(button)) button.hidden = !own.some((event) => needed.includes(event));
   }
@@ -262,9 +265,10 @@ function openChoices(blockId) {
   openedAt = scrolledTo();
   // The sensors of the car are only offered when there is one.
   const offered = choices.filter((choice) => !choice.car || car.on || choice.value === block.value);
-  const buttons = offered.map(({ value, icon, text, label }) => {
+  const buttons = offered.map(({ value, icon, text, logo, label }) => {
     const button = document.createElement("button");
-    button.textContent = icon ?? text;
+    button.textContent = icon ?? text ?? "";
+    if (logo) button.append(svg("svg", { viewBox: "-20 -13 40 26" }, drawLogo()));
     button.setAttribute("aria-label", label);
     button.setAttribute("aria-pressed", value === block.value);
     button.onclick = () => {
@@ -338,7 +342,7 @@ $("send").onclick = async () => {
     console.error(error);
     text = error.code === "unsupported"
       ? "This browser cannot send over USB. Use Chrome or Edge."
-      : error.code === "needs-v2" ? "Driving needs a micro:bit V2. This one is a V1."
+      : error.code === "needs-v2" ? "This program needs a micro:bit V2. This one is a V1."
       : `Not sent: ${error.message}`;
     showSending("failed", text);
   }

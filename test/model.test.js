@@ -206,6 +206,25 @@ test("a remote control needs neither a car nor a V2", () => {
   assert.ok(JSON.parse(receiver["pxt.json"]).disablesVariants);
 });
 
+test("the touch logo needs a V2, but no car", () => {
+  const press = model.setValue(build("button", "picture"), build("button").rows[0].id, "A");
+  const withLogo = (type, value, ...more) => {
+    const state = build(...more);
+    const block = state.rows.flatMap(model.allBlocks).find((b) => b.type === type);
+    return toProject({ ...model.toProgram(model.setValue(state, block.id, value)), model: "" });
+  };
+  assert.equal(model.toProgram(press).needsV2, false);
+  for (const files of [
+    withLogo("button", "Logo", "button", "picture"),
+    withLogo("hold", "Logo", "hold", "picture"),
+    withLogo("waitUntil", "ButtonLogo", "start", "waitUntil"),
+  ]) {
+    assert.match(files["main.ts"], /JrButton\.Logo|JrSensor\.ButtonLogo/);
+    assert.doesNotMatch(files["pxt.json"], /makejunior-car/);
+    assert.ok(JSON.parse(files["pxt.json"]).disablesVariants);
+  }
+});
+
 test("every choice can be set, saved, loaded and translated", () => {
   for (const [type, { choices = [], cap }] of Object.entries(blockTypes)) {
     for (const { value } of choices) {

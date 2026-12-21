@@ -1,5 +1,5 @@
 // A drawn micro:bit that only imitates the blocks. It is not the MakeCode simulator.
-import { blockTypes, eventOf, svg } from "./blocks.js";
+import { blockTypes, drawLogo, eventOf, svg } from "./blocks.js";
 import { isEnd, isScript } from "./model.js";
 import { playSound, stopSound } from "./sounds.js";
 
@@ -28,7 +28,7 @@ export function drawMicrobit() {
   board.append(svg("rect", { x: 5, y: 5, width: 250, height: 200, rx: 22, fill: "#1d2528" }));
   for (let i = 0; i < 25; i++) {
     const led = svg("rect", {
-      class: "led", x: 84 + (i % 5) * 21, y: 40 + Math.floor(i / 5) * 21, width: 9, height: 15, rx: 2,
+      class: "led", x: 84 + (i % 5) * 21, y: 48 + Math.floor(i / 5) * 21, width: 9, height: 15, rx: 2,
     });
     leds.push(led);
     screen.append(led);
@@ -49,11 +49,25 @@ export function drawMicrobit() {
     board.append(button);
     return button;
   };
-  const buttons = { A: drawButton("A", 42), B: drawButton("B", 218) };
+  const drawTouchLogo = () => {
+    const button = svg("g", { class: "push button-logo", role: "button", tabindex: 0, "aria-label": "Logo" });
+    const logo = drawLogo();
+    logo.setAttribute("transform", "translate(130 26) scale(1.35)");
+    button.append(
+      svg("rect", { x: 80, y: 7, width: 100, height: 38, rx: 10, fill: "transparent" }), // more room for a finger
+      svg("rect", { class: "halo", x: 101, y: 7, width: 58, height: 38, rx: 19 }),
+      logo
+    );
+    board.append(button);
+    return button;
+  };
+  const buttons = { A: drawButton("A", 42), B: drawButton("B", 218), Logo: drawTouchLogo() };
   // As a low strip it only has the buttons and the screen, to make room for the play mat.
-  const strip = (on) => {
+  // The logo is above them, but only when a program uses it.
+  const strip = (on, withLogo) => {
     board.classList.toggle("strip", on);
-    board.setAttribute("viewBox", on ? "0 0 260 78" : "0 0 260 210");
+    board.classList.toggle("with-logo", withLogo);
+    board.setAttribute("viewBox", !on ? "0 0 260 210" : withLogo ? "0 0 260 112" : "0 0 260 78");
   };
   strip(false);
   const still = matchMedia("(prefers-reduced-motion: reduce)");

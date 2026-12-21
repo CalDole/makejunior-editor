@@ -8,7 +8,8 @@
 // Repeats and forks only go into a lane when `nesting` is allowed.
 
 import {
-  WIDTH, HEIGHT, ARM, blockTypes, blockOfStep, heightOfAll, isOfCar, needsCar as blockNeedsCar, newBlock, stepOf, topOf, widthOf, widthOfAll,
+  WIDTH, HEIGHT, ARM, blockTypes, blockOfStep, heightOfAll, isOfCar, needsCar as blockNeedsCar, newBlock, stepOf, topOf, usesLogo,
+  widthOf, widthOfAll,
 } from "./blocks.js";
 
 const MARGIN = 16;
@@ -228,6 +229,8 @@ export function toProgram(state) {
   return {
     car: scripts.some((row) => allBlocks(row).some(isOfCar)),
     drives: scripts.some(needsCar),
+    // Driving is too big for a micro:bit V1, and it has no touch logo.
+    needsV2: scripts.some((row) => needsCar(row) || allBlocks(row).some(usesLogo)),
     scripts: scripts.map((row) => {
       const [start, ...steps] = row.blocks.map(stepOf);
       if (!hasEnd(row)) return { start, steps };

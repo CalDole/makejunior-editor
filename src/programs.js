@@ -32,6 +32,7 @@ export const programs = {
     name: "Car: drives forward and back right after Run.",
     car: true,
     drives: true,
+    needsV2: true,
     model: "elecfreaksCuteBot",
     scripts: [{ start: ["onStart"], steps: [["wait", 10], ["forward", 5], ["back", 5]] }],
   },
@@ -39,6 +40,7 @@ export const programs = {
     name: "Car: press A on the micro:bit, drives a small square.",
     car: true,
     drives: true,
+    needsV2: true,
     model: "elecfreaksCuteBot",
     scripts: [
       { start: ["onButton", "A"], steps: [["repeat", 4, [["forward", 1], ["turnRight", 1]]]] },

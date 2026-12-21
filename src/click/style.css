@@ -100,13 +100,19 @@ aside { transition: background 0.3s; }
 .block text { text-anchor: middle; dominant-baseline: central; }
 .block .icon { font-size: 36px; }
 .block .value { font-size: 22px; font-weight: 700; fill: #1b1b1b; }
+.logo rect { fill: none; stroke: #1b1b1b; stroke-width: 4; }
+.logo circle { fill: #1b1b1b; }
+.microbit .logo rect { fill: #1d2528; stroke: #d9b13b; }
+.microbit .logo circle { fill: #d9b13b; }
+.push:active .logo rect { fill: #78909c; }
+#choices svg { width: 44px; vertical-align: middle; }
 .block .cross { stroke: #d32f2f; stroke-width: 4; stroke-linecap: round; }
 #rows .block { cursor: grab; touch-action: none; transition: transform 0.13s; }
 #rows .block:focus:not(:focus-visible) { outline: none; }
 #rows .loose { opacity: 0.45; }
 #rows .ghost { opacity: 1; transition: none; pointer-events: none; }
 #rows .ghost .shape { fill: #fff; stroke: #1565c0; stroke-width: 4; stroke-dasharray: 8 6; }
-#rows .ghost text, #rows .ghost .cross { display: none; }
+#rows .ghost text, #rows .ghost .logo, #rows .ghost .cross { display: none; }
 #rows .running .shape, #rows .waiting .shape { stroke: #1565c0; stroke-width: 6; }
 .block .more { display: none; fill: #fffd; }
 #rows .more { display: block; }
@@ -120,6 +126,12 @@ aside { transition: background 0.3s; }
 #choices button {
   min-width: 72px; height: 72px; padding: 0 8px; border-radius: 14px; background: #e6f0f5;
   font-size: 40px; line-height: 1; font-weight: 700; color: #1b1b1b; white-space: nowrap;
+}
+/* All sensors, with those of the car, stay in one row. */
+@media (max-width: 1100px) {
+  #choices { gap: 6px; padding: 10px; }
+  #choices button { padding: 0 5px; font-size: 34px; }
+  #choices svg { width: 38px; }
 }
 #choices button[aria-pressed="true"] { box-shadow: inset 0 0 0 5px #1565c0; }
 #dragged {
@@ -157,12 +169,17 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 }
 #note[hidden] { display: none; }
 
-.strip rect:first-child { height: 68px; }
+.strip > rect:first-child { height: 68px; }
 .strip .pin { display: none; }
-.strip .screen { transform: translate(44px, -20px) scale(0.66); }
+.strip .screen { transform: translate(44px, -25px) scale(0.66); }
 .strip .push { transform: translateY(-51px); }
 .strip .button-a .letter { transform: translate(38px, -38px); }
 .strip .button-b .letter { transform: translate(-38px, -38px); }
+.strip:not(.with-logo) .button-logo { display: none; }
+.strip.with-logo > rect:first-child { height: 102px; }
+.strip.with-logo .screen { transform: translate(44px, 9px) scale(0.66); }
+.strip.with-logo .push { transform: translateY(-17px); }
+.strip.with-logo .button-logo { transform: translateY(-1px); }
 
 #mat { display: none; }
 .with-car #mat { display: block; flex: 1 1 0; min-height: 0; width: 100%; }

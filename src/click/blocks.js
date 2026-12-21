@@ -20,12 +20,20 @@ export const heightOf = (block) => (block.lanes ? topOf(block, block.lanes.lengt
 // How far a lane is below the top of its block.
 export const topOf = (block, lane) => sum(block.lanes.slice(0, lane).map((l) => heightOfAll(l) + BAR));
 
+// Choices with `logo` show the touch logo of the micro:bit V2. A V1 does not have it.
+const buttons = [
+  { value: "A", text: "A", label: "A" },
+  { value: "B", text: "B", label: "B" },
+  { value: "Logo", logo: true, label: "Logo" },
+];
+
 const sensors = [
   { value: "Dark", text: "🌙", label: "Dark" },
   { value: "Bright", text: "☀️", label: "Bright" },
   { value: "Shaken", text: "📳", label: "Shaken" },
   { value: "ButtonA", text: "✊A", label: "Button A held" },
   { value: "ButtonB", text: "✊B", label: "Button B held" },
+  { value: "ButtonLogo", text: "✊", logo: true, label: "Logo held" },
   { value: "Wall", text: "🧱", label: "Wall ahead", car: true },
   { value: "Line", text: "⬛", label: "Line", car: true },
   { value: "LineLeft", text: "⬅️⬛", label: "Line on the left", car: true },
@@ -56,12 +64,12 @@ export const blockTypes = {
   start: { name: "onStart", cap: true, color: "#f2b705", icon: "🏁", label: "Start" },
   button: {
     name: "onButton", cap: true, color: "#f2b705", icon: "👆", label: "Button",
-    choices: ["A", "B"].map((value) => ({ value, text: value, label: value })),
+    choices: buttons,
   },
   // Repeats the script while the button is held down.
   hold: {
     name: "whileHeld", level: 2, cap: true, color: "#f2b705", icon: "✊", label: "While held",
-    choices: ["A", "B"].map((value) => ({ value, text: value, label: value })),
+    choices: buttons,
   },
   shake: { name: "onShake", level: 2, cap: true, color: "#f2b705", icon: "📳", label: "Shake" },
   tilt: {
@@ -186,14 +194,24 @@ export function blockOfStep(step) {
   }
 }
 
-export const isOfCar = ({ type, value }) =>
-  !!(blockTypes[type].car || blockTypes[type].choices?.find((c) => c.value === value).car);
+const choiceOf = ({ type, value }) => blockTypes[type].choices?.find((c) => c.value === value);
+export const isOfCar = (block) => !!(blockTypes[block.type].car || choiceOf(block)?.car);
 export const needsCar = (block) => isOfCar(block) && !blockTypes[block.type].radio;
+export const usesLogo = (block) => !!choiceOf(block)?.logo;
 
-export const labelOf = ({ type, value }) => {
-  const { choices, label } = blockTypes[type];
-  return choices ? `${label}: ${choices.find((c) => c.value === value).label}` : label;
+export const labelOf = (block) => {
+  const { label } = blockTypes[block.type];
+  const choice = choiceOf(block);
+  return choice ? `${label}: ${choice.label}` : label;
 };
+
+// The logo of the micro:bit, around the point 0 0.
+export const drawLogo = () =>
+  svg("g", { class: "logo" },
+    svg("rect", { x: -17, y: -10, width: 34, height: 20, rx: 10 }),
+    svg("circle", { cx: -7, cy: 0, r: 3 }),
+    svg("circle", { cx: 7, cy: 0, r: 3 })
+  );
 
 const TAB = "v26 h5 q7 0 7 7 v14 q0 7 -7 7 h-5 V80";
 const NOTCH = "V54 h5 q7 0 7 -7 v-14 q0 -7 -7 -7 h-5 Z";
@@ -228,9 +246,21 @@ function laneShape(room, heights) {
   return `M0 0 H${ARM} ${edges[0].edge} H${inner + RIGHT_ARM} ${tab} V${top} H0 V54 ${notch} Z ${holes}`;
 }
 
+// A text, the logo, or a text with the logo behind it.
+function drawChoice({ text, logo }, x, y, size) {
+  const parts = [];
+  if (text) parts.push(svg("text", { class: size, x: logo ? x - 23 : x, y }, text));
+  if (logo) {
+    const drawing = drawLogo();
+    drawing.setAttribute("transform", text ? `translate(${x + 16} ${y}) scale(0.9)` : `translate(${x} ${y})`);
+    parts.push(drawing);
+  }
+  return parts;
+}
+
 // The other lane of a fork shows the sensor crossed out.
-const crossedOut = (text, x, y, size) => [
-  svg("text", { class: size, x, y }, text),
+const crossedOut = (choice, x, y, size) => [
+  ...drawChoice(choice, x, y, size),
   svg("path", { class: "cross", d: `M${x - 24} ${y + 15} L${x + 24} ${y - 15}` }),
 ];
 
@@ -243,9 +273,11 @@ const PALETTE_ROOM = 16;
 
 // In the `palette` a block with lanes is smaller, to save space.
 export function drawBlock(block, palette = false) {
-  const { type, value, lanes } = block;
+  const { type, lanes } = block;
   const { cap, end, fills, color, choices } = blockTypes[type];
-  const { icon, text } = { ...blockTypes[type], ...choices?.find((c) => c.value === value) };
+  const look = { ...blockTypes[type], ...choiceOf(block) };
+  const { icon, text, logo } = look;
+  const small = text || logo;
   const shape = cap ? CAP : end ? END : !lanes ? COMMAND : palette
     ? laneShape(PALETTE_ROOM, lanes.map(() => PALETTE_HEIGHT / lanes.length - BAR))
     : laneShape(roomIn(block), lanes.map(heightOfAll));
@@ -254,12 +286,12 @@ export function drawBlock(block, palette = false) {
   g.append(svg("path", { class: "shape", d: shape, fill: color, "fill-rule": "evenodd" }));
   if (fills) g.append(svg("path", { class: "filling", d: shape }));
   g.append(
-    svg("text", { class: "icon", x: middle, y: text ? (choices ? 27 : 32) : choices ? 37 : 41 }, icon)
+    svg("text", { class: "icon", x: middle, y: small ? (choices ? 27 : 32) : choices ? 37 : 41 }, icon)
   );
-  if (text) g.append(svg("text", { class: "value", x: middle, y: choices ? 56 : 64 }, text));
+  g.append(...drawChoice(look, middle, choices ? 56 : 64, "value"));
   if (lanes?.length === 2) {
-    const place = palette ? [85, "value"] : [topOf(block, 1) + HEIGHT / 2, [...text].length > 2 ? "value" : "icon"];
-    g.append(...crossedOut(text, middle, ...place));
+    const place = palette ? [85, "value"] : [topOf(block, 1) + HEIGHT / 2, logo || [...text].length > 2 ? "value" : "icon"];
+    g.append(...crossedOut(look, middle, ...place));
   }
   // A small arrow shows that the block can be tapped to choose something else.
   if (choices) g.append(svg("path", { class: "more", d: `M${middle - 7} 69 h14 l-7 7 Z` }));
